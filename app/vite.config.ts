@@ -3,6 +3,11 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { execSync } from 'child_process'
+import { createHash } from 'crypto'
+import { readFileSync } from 'fs'
+
+// Lets the app tell whether a new build ships a different DB (prompt) or only code (auto-update)
+const dbHash = createHash('md5').update(readFileSync('public/optcg.db')).digest('hex')
 
 const gitCommit = (() => {
   try {
@@ -25,10 +30,18 @@ export default defineConfig({
     __BUILD_TIME__: JSON.stringify(new Date().toISOString()),
     __GIT_COMMIT__: JSON.stringify(gitCommit),
     __GIT_COMMIT_DATE__: JSON.stringify(gitCommitDate),
+    __DB_HASH__: JSON.stringify(dbHash),
   },
   plugins: [
     react(),
     tailwindcss(),
+    {
+      // .txt is outside workbox globPatterns, so this is always fetched fresh
+      name: 'db-version',
+      generateBundle() {
+        this.emitFile({ type: 'asset', fileName: 'db-version.txt', source: dbHash })
+      },
+    },
     VitePWA({
       registerType: 'prompt',
       includeAssets: ['favicon.ico', 'favicon-16x16.png', 'favicon-32x32.png', 'apple-touch-icon.png', 'android-chrome-192x192.png', 'android-chrome-512x512.png', 'icons.svg'],

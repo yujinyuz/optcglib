@@ -115,6 +115,16 @@ function App() {
     needRefresh: [needRefresh],
     updateServiceWorker,
   } = useRegisterSW()
+  const [dbChanged, setDbChanged] = useState(false)
+
+  // Code-only updates apply silently; only prompt when the new build ships a different DB
+  useEffect(() => {
+    if (!needRefresh) return
+    fetch('/db-version.txt', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.text() : Promise.reject()))
+      .then((hash) => (hash.trim() === __DB_HASH__ ? updateServiceWorker(true) : setDbChanged(true)))
+      .catch(() => setDbChanged(true)) // can't tell (offline etc.) — fall back to asking
+  }, [needRefresh, updateServiceWorker])
 
   useEffect(() => {
     init()
@@ -183,7 +193,7 @@ function App() {
   return (
     <BrowserRouter>
       <div className="min-h-screen bg-slate-50 dark:bg-[#0f1117] text-slate-900 dark:text-[#e2e8f0] flex flex-col overflow-hidden">
-        <UpdateBanner needRefresh={needRefresh} onUpdate={updateServiceWorker} />
+        <UpdateBanner needRefresh={needRefresh && dbChanged} onUpdate={updateServiceWorker} />
         <Routes>
           <Route element={<Layout />}>
             <Route path="/" element={<CardGrid />} />
