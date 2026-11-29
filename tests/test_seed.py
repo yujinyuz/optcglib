@@ -117,6 +117,19 @@ class SeedPackSortOrderTests(unittest.TestCase):
             "OP-16\n",
         )
 
+    def test_new_pack_sorts_first_in_the_run_that_adds_it(self) -> None:
+        # english rows already exist (english runs first, adds no labels); english-asia then adds OP-17
+        self.conn.execute(
+            "INSERT INTO packs (id, language, label) VALUES ('002', 'english', 'OP-17'), ('003', 'english', 'OP-16')"
+        )
+        self.write_packs("english-asia", "OP-17")
+        seed.seed_packs(self.conn, "english-asia")
+
+        seed.update_pack_sort_orders(self.conn)
+
+        rows = dict(self.conn.execute("SELECT language || ':' || label, sort_order FROM packs"))
+        self.assertEqual(rows, {"english:OP-17": 0, "english-asia:OP-17": 0, "english:OP-16": 2})
+
 
 if __name__ == "__main__":
     unittest.main()

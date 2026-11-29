@@ -117,7 +117,7 @@ def extract_label_from_raw_title(raw_title: str) -> str:
     return m.group(1) if m else ""
 
 
-def compute_pack_sort_order(label: str) -> int:
+def compute_pack_sort_order(label: str, pack_order: list[str]) -> int:
     """Derive a sort order from a pack label.
 
     Earlier entries in pack_sort_order.txt take precedence.
@@ -126,7 +126,6 @@ def compute_pack_sort_order(label: str) -> int:
     if not label:
         return 999
 
-    pack_order = load_pack_sort_order()
     try:
         return pack_order.index(label)
     except ValueError:
@@ -181,10 +180,11 @@ def seed_packs(conn: sqlite3.Connection, language: str) -> dict:
         label = decode_html(pack.get("title_parts", {}).get("label") or "")
         if not label:
             label = extract_label_from_raw_title(decode_html(pack.get("raw_title", "")))
-        sort_order = compute_pack_sort_order(label)
+        # sort_order is set later by update_pack_sort_orders, once every
+        # language has had its chance to add new labels to pack_sort_order.txt
         conn.execute(
-            """INSERT OR REPLACE INTO packs (id, language, prefix, title, label, raw_title, sort_order)
-               VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            """INSERT OR REPLACE INTO packs (id, language, prefix, title, label, raw_title)
+               VALUES (?, ?, ?, ?, ?, ?)""",
             (
                 pack_id,
                 language,
@@ -192,7 +192,6 @@ def seed_packs(conn: sqlite3.Connection, language: str) -> dict:
                 decode_html(pack.get("title_parts", {}).get("title") or ""),
                 label,
                 decode_html(pack.get("raw_title", "")),
-                sort_order,
             ),
         )
         if language in SORT_ORDER_SOURCE_LANGUAGES:
@@ -436,24 +435,6 @@ def seed_cards(
                     (base_id, card_type),
                 )
 
-            # FTS index: index ALL variant IDs so searching by "OP01-001_p1" works
-            search_text = " ".join(
-                filter(
-                    None,
-                    [
-                        card_id,
-                        card.get("name", ""),
-                        card.get("effect", "") or "",
-                        card.get("trigger", "") or "",
-                        " ".join(card.get("types", [])),
-                    ],
-                )
-            )
-            conn.execute(
-                "INSERT OR IGNORE INTO cards_fts (card_id, search_text) VALUES (?, ?)",
-                (card_id, search_text),
-            )
-
         # Translations: store non-primary language text
         if not is_primary and language != "english":
             conn.execute(
@@ -468,23 +449,6 @@ def seed_cards(
                     json.dumps([decode_html(t) for t in card.get("types", [])]),
                 ),
             )
-            # Also add to FTS so searching in this language works
-            search_text = " ".join(
-                filter(
-                    None,
-                    [
-                        decode_html(card.get("name", "")),
-                        decode_html(card.get("effect") or ""),
-                        decode_html(card.get("trigger") or ""),
-                        " ".join([decode_html(t) for t in card.get("types", [])]),
-                    ],
-                )
-            )
-            if search_text.strip():
-                conn.execute(
-                    "INSERT INTO cards_fts (card_id, search_text) VALUES (?, ?)",
-                    (base_id, search_text),
-                )
 
         total_cards += 1
 
@@ -517,48 +481,15 @@ def rebuild_fts_index(conn: sqlite3.Connection):
     conn.commit()
 
 
-def update_search_text(conn: sqlite3.Connection):
-    """No-op: search_text column removed from cards table.
-    FTS data remains in cards_fts virtual table for search queries.
-    """
-    pass
-
-
-def fill_missing_japanese_images(conn: sqlite3.Connection):
-    """Derive Japanese image URLs from English ones where Japanese images are missing.
-
-    Some cards (e.g. OP16 _p variants) only exist in English punk-records data,
-    never in Japanese. The actual Japanese images exist on the JP server with the
-    same URL path but on a different domain. We derive the URL by swapping the
-    domain from en.onepiece-cardgame.com to www.onepiece-cardgame.com.
-    """
-    rows = conn.execute(
-        """SELECT card_id, img_url, img_full_url FROM card_images
-           WHERE language = 'english'
-             AND img_full_url IS NOT NULL AND img_full_url != ''
-             AND NOT EXISTS (
-                 SELECT 1 FROM card_images j
-                 WHERE j.card_id = card_images.card_id AND j.language = 'japanese'
-             )"""
-    ).fetchall()
-
-    inserted = 0
-    for card_id, img_url, img_full_url in rows:
-        jp_url = (img_url or "").replace(
-            "en.onepiece-cardgame.com", "www.onepiece-cardgame.com"
-        )
-        jp_full = (img_full_url or "").replace(
-            "en.onepiece-cardgame.com", "www.onepiece-cardgame.com"
-        )
-        if jp_full:
-            conn.execute(
-                "INSERT OR REPLACE INTO card_images (card_id, language, img_url, img_full_url) VALUES (?, 'japanese', ?, ?)",
-                (card_id, jp_url, jp_full),
-            )
-            inserted += 1
-
+def update_pack_sort_orders(conn: sqlite3.Connection):
+    """Set packs.sort_order from the final pack_sort_order.txt (read once)."""
+    pack_order = load_pack_sort_order()
+    labels = [row[0] for row in conn.execute("SELECT DISTINCT label FROM packs")]
+    conn.executemany(
+        "UPDATE packs SET sort_order = ? WHERE label = ?",
+        [(compute_pack_sort_order(label, pack_order), label) for label in labels],
+    )
     conn.commit()
-    print(f"  Derived {inserted} Japanese image URLs from English entries")
 
 
 def update_card_sort_orders(conn: sqlite3.Connection):
@@ -639,10 +570,9 @@ def main():
         print(f"  Total cards for {language}: {total} ({unique} new unique)")
 
     rebuild_fts_index(conn)
-    update_search_text(conn)
-    fill_missing_japanese_images(conn)
 
     print("\nUpdating card sort orders...")
+    update_pack_sort_orders(conn)
     update_card_sort_orders(conn)
 
     # Print summary
