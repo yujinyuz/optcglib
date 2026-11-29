@@ -44,9 +44,14 @@ function CardImageGallery({ variants, currentCardId, onAltImageClick }: CardImag
                       className={`w-full aspect-[5/7] rounded-lg shadow-md cursor-zoom-in ${img.isCurrentVariant ? 'ring-2 ring-[#3b82f6]' : ''}`}
                       onClick={() => onAltImageClick(getExternalImageUrl(img.imgUrl))}
                     />
-                    <span className="text-[10px] text-slate-500 dark:text-[#64748b]">
+                    <a
+                      href={img.imgUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[10px] text-slate-500 dark:text-[#64748b] hover:text-[#3b82f6] dark:hover:text-[#60a5fa] hover:underline"
+                    >
                       {img.packName || ''}{img.variantSuffix}
-                    </span>
+                    </a>
                   </div>
                 ))}
               </div>
