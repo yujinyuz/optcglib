@@ -23,9 +23,29 @@ jobs:
         run: |
           git clone --depth 1 https://github.com/buhbbl/punk-records.git vendor/punk-records
 
+      - name: Run seed tests
+        run: python3 -m unittest discover tests
+
       - name: Seed database
         run: |
           python3 seed.py --clean
+
+      # Every user gets prompted to install this DB, so refuse an upstream change that guts it
+      - name: Sanity-check seeded database
+        run: |
+          git show HEAD:optcg.db > /tmp/prev.db
+          python3 - <<'EOF'
+          import sqlite3, sys
+          def counts(path):
+              c = sqlite3.connect(path)
+              return {t: c.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in ("cards", "card_images", "cards_fts")}, \
+                     c.execute("SELECT COUNT(*) FROM cards WHERE effect != ''").fetchone()[0]
+          (prev, prev_fx), (new, new_fx) = counts("/tmp/prev.db"), counts("optcg.db")
+          print("prev", prev, prev_fx, "new", new, new_fx)
+          bad = [k for k in prev if new[k] < prev[k] * 0.9] + (["cards with effect"] if new_fx < prev_fx * 0.9 else [])
+          if bad:
+              sys.exit(f"Refusing to commit: dropped more than 10% in {bad}")
+          EOF
 
       - name: Commit and push if changed
         run: |
