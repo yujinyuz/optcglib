@@ -1,10 +1,8 @@
 import { useEffect, useState, useCallback, useRef } from 'react'
-import { getCardById, getCardPacks, getCardVariants } from '../db'
 import { useAppStore } from '../store'
-import type { Card } from '../types'
 import { prefersReducedMotion } from '../lib/spring'
 import { useSwipe, snapBack } from '../lib/gesture'
-import { getLanguagePriority } from '../utils'
+import { useCardData } from '../lib/useCardData'
 import CardDetailContent from './CardDetailContent'
 import ImageLoader from './ImageLoader'
 
@@ -14,10 +12,6 @@ interface CardModalProps {
 }
 
 export default function CardModal({ cardId, onClose }: CardModalProps) {
-  const [card, setCard] = useState<Card | null>(null)
-  const [cardPacks, setCardPacks] = useState<{ packId: string; label: string; rawTitle: string }[]>([])
-  const [cardVariants, setCardVariants] = useState<{ card: Card; images: { language: string; imgUrl: string | null }[]; packs: { title: string; language: string }[] }[]>([])
-  const [loading, setLoading] = useState(true)
   const [closing, setClosing] = useState(false)
   const [zoomedImg, setZoomedImg] = useState<string | null>(null)
   const contentRef = useRef<HTMLDivElement>(null)
@@ -69,34 +63,7 @@ export default function CardModal({ cardId, onClose }: CardModalProps) {
     resistance: 0.5,
   })
 
-  useEffect(() => {
-    let cancelled = false
-
-    async function loadCard() {
-      try {
-        const result = await getCardById(cardId, preferredLanguage)
-        if (cancelled) return
-        setCard(result)
-
-        if (result) {
-          const [packs, variantsResult] = await Promise.all([
-            getCardPacks(result.id),
-            getCardVariants(result.base_id),
-          ])
-          if (cancelled) return
-          setCardPacks(packs)
-          setCardVariants(variantsResult.variants)
-        }
-
-        if (!cancelled) setLoading(false)
-      } catch {
-        if (!cancelled) setLoading(false)
-      }
-    }
-
-    loadCard()
-    return () => { cancelled = true }
-  }, [cardId, preferredLanguage])
+  const { card, cardPacks, cardVariants, bestImageUrl, loading } = useCardData(cardId, preferredLanguage)
 
   useEffect(() => {
     if (contentRef.current) contentRef.current.scrollTop = 0
@@ -147,20 +114,6 @@ export default function CardModal({ cardId, onClose }: CardModalProps) {
       </div>
     )
   } else {
-    const languagePriority = getLanguagePriority(preferredLanguage)
-
-    const currentVariant = cardVariants.find((v) => v.card.id === card.id)
-    const currentImages = currentVariant?.images.filter((img): img is { language: string; imgUrl: string } => !!img.imgUrl) ?? []
-    const currentBestImage = currentImages
-      .sort((a, b) => (languagePriority[a.language] ?? 3) - (languagePriority[b.language] ?? 3))[0]?.imgUrl ?? null
-
-    const fallbackImage = cardVariants
-      .flatMap((v) => v.images)
-      .filter((img): img is { language: string; imgUrl: string } => !!img.imgUrl)
-      .sort((a, b) => (languagePriority[a.language] ?? 3) - (languagePriority[b.language] ?? 3))[0]?.imgUrl ?? null
-
-    const bestImageUrl = currentBestImage ?? fallbackImage
-
     inner = (
       <>
         {/* Swipe hint edges */}

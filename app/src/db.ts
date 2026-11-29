@@ -1,32 +1,13 @@
 import type { Card, Pack } from './types';
+import type { QueryCardsFilters } from './workers/db.worker';
+
+export type { QueryCardsFilters };
 
 type WorkerResponse = {
   type: 'init-done' | 'result' | 'error';
   id: string;
   data?: unknown;
   error?: string;
-};
-
-export type QueryCardsFilters = {
-  search?: string;
-  searchScope?: ('name' | 'effect' | 'trigger' | 'type')[];
-  colors?: string[];
-  categories?: string[];
-  rarities?: string[];
-  attributes?: string[];
-  costMin?: number | null;
-  costMax?: number | null;
-  powerMin?: number | null;
-  powerMax?: number | null;
-  counterMin?: number | null;
-  counterMax?: number | null;
-  sets?: string[];
-  blockMin?: number | null;
-  blockMax?: number | null;
-  hideVariants?: boolean;
-  preferredLanguage?: 'english' | 'japanese';
-  limit?: number;
-  offset?: number;
 };
 
 let worker: Worker | null = null;
@@ -104,12 +85,12 @@ export async function getStats(): Promise<{ totalCards: number }> {
   return result;
 }
 
-export async function queryImageUrlsBySets(sets: string[], language: 'english' | 'japanese'): Promise<string[]> {
-  const result = await sendRequest<string[]>('queryImageUrlsBySets', { sets, language });
+export async function queryImageUrlsBySets(sets: string[]): Promise<string[]> {
+  const result = await sendRequest<string[]>('queryImageUrlsBySets', { sets });
   return result;
 }
 
-export async function queryAllSetImageUrls(language: 'english' | 'japanese'): Promise<Record<string, string[]>> {
-  const result = await sendRequest<Record<string, string[]>>('queryAllSetImageUrls', { language });
+export async function queryAllSetImageUrls(): Promise<Record<string, string[]>> {
+  const result = await sendRequest<Record<string, string[]>>('queryAllSetImageUrls');
   return result;
 }

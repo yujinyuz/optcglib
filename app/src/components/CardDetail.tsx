@@ -1,9 +1,6 @@
-import { useEffect, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
-import { getCardById, getCardPacks, getCardVariants } from '../db'
 import { useAppStore } from '../store'
-import type { Card } from '../types'
-import { getLanguagePriority } from '../utils'
+import { useCardData } from '../lib/useCardData'
 import CardDetailContent from './CardDetailContent'
 
 export default function CardDetail() {
@@ -15,51 +12,7 @@ export default function CardDetail() {
   const slowConnectionOverride = useAppStore((state) => state.slowConnectionOverride)
   const showImages = loadExternalImages && (!isSlowConnection || slowConnectionOverride)
 
-  const [card, setCard] = useState<Card | null>(null)
-  const [cardPacks, setCardPacks] = useState<{ packId: string; label: string; rawTitle: string }[]>([])
-  const [cardVariants, setCardVariants] = useState<{ card: Card; images: { language: string; imgUrl: string | null }[]; packs: { title: string; language: string }[] }[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    let cancelled = false
-
-    async function loadCard() {
-      if (!id) {
-        if (!cancelled) {
-          setError('Missing card ID')
-          setLoading(false)
-        }
-        return
-      }
-
-      try {
-        const result = await getCardById(id!, preferredLanguage)
-        if (cancelled) return
-        setCard(result)
-
-        if (result) {
-          const [packs, variantsResult] = await Promise.all([
-            getCardPacks(result.id),
-            getCardVariants(result.base_id),
-          ])
-          if (cancelled) return
-          setCardPacks(packs)
-          setCardVariants(variantsResult.variants)
-        }
-
-        if (!cancelled) setLoading(false)
-      } catch (err) {
-        if (!cancelled) {
-          setError(String(err))
-          setLoading(false)
-        }
-      }
-    }
-
-    loadCard()
-    return () => { cancelled = true }
-  }, [id, preferredLanguage])
+  const { card, cardPacks, cardVariants, bestImageUrl, loading, error } = useCardData(id, preferredLanguage)
 
   if (loading) {
     return (
@@ -80,12 +33,6 @@ export default function CardDetail() {
       </div>
     )
   }
-
-  const languagePriority = getLanguagePriority(preferredLanguage)
-  const bestImageUrl = cardVariants
-    .flatMap((v) => v.images)
-    .filter((img): img is { language: string; imgUrl: string } => !!img.imgUrl)
-    .sort((a, b) => (languagePriority[a.language] ?? 3) - (languagePriority[b.language] ?? 3))[0]?.imgUrl ?? null
 
   return (
     <div className="max-w-lg mx-auto px-4 py-6">

@@ -47,7 +47,8 @@ See [`codemap.md`](codemap.md) for the full architectural atlas. Sub-maps exist 
 | Dev server | `cd app && npm run dev` | Vite dev server |
 | Re-seed DB | `python3 seed.py --clean` | Creates `optcg.db` at root. English-Asia is primary source; English and Japanese contribute images/pack memberships for existing cards. |
 | Copy DB to app | `cp optcg.db app/public/optcg.db` | Generates the browser DB after every re-seed; do not commit this copy. |
-| Lint | `cd app && npm run lint` | ESLint only. No test runner configured. |
+| Lint | `cd app && npm run lint` | ESLint only. |
+| Test | `cd app && npm test` / `python3 -m unittest discover tests` | `node --test` (no deps) for search parsing; unittest for `seed.py`. |
 
 **Shortcut**: The user has an `rtk` alias that runs commands from the `app/` directory. Use `rtk npm run build` from root.
 

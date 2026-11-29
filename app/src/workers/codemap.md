@@ -9,19 +9,18 @@ All SQLite queries execute exclusively in this Web Worker. It owns a single `sql
 ### Web Worker Isolation
 - **`db` variable** (`Database | null`) — initialized once via the `init` message, then reused for every query. Never accessed from the main thread.
 - **Singleton worker** — `db.ts` creates one worker instance via `new Worker(...)` and reuses it for all requests.
-- **Message dispatch** — a single `self.onmessage` handler routes by `type` string (`init`, `queryCards`, `queryPacks`, `querySets`, `queryBlocks`, `getCardById`, `getCardPacks`, `getCardImages`, `getRelatedCards`, `getCardVariants`, `getStats`, `queryImageUrlsBySets`, `queryAllSetImageUrls`).
+- **Message dispatch** — a single `self.onmessage` handler routes by `type` string (`init`, `queryCards`, `queryPacks`, `querySets`, `queryBlocks`, `getCardById`, `getCardPacks`, `getCardVariants`, `getStats`, `queryImageUrlsBySets`, `queryAllSetImageUrls`).
 
 ### QueryBuilder Pattern
 - **Fluent builder** — `new QueryBuilder().where(...).join(...).select(...)` — wraps CTE accumulation, join clauses, parameterized WHERE conditions, ORDER BY, and pagination.
 - **Parameter safety** — all user input passes through `?` placeholders; parameters are collected from CTEs and conditions into a flat array via `allParams()`.
 - **CTE support** — `withCte(name, sql, ...params)` accumulates `WITH` clauses. Used for FTS search in `_search_ids`.
-- **Dedup helper** — `dedup(table, groupByExpr)` rewrites conditions with a `c2.` alias prefix and wraps them in a `MIN(id)` subquery for variant deduplication.
 - **Count + data queries** — `count(from)` always runs first to get `total` before paginated `select(cols, from, limit, offset)`.
 
 ### CTE Search
 - **Combined FTS + partial ID matching*** — the `_search_ids` CTE unions full-text search (`cards_fts` via `MATCH`) with `LIKE` on `id` and `base_id`. This avoids `MATCH` inside `OR` (which FTS virtual tables handle incorrectly).
 - **Scoped search** — when `searchScope` is provided (name, effect, trigger, type), falls back to `LIKE` queries against individual columns instead of FTS.
-- **Cost parsing** — `parseCostFromSearch()` extracts `\d+c`, `cost:N`, or `Ncost` patterns from query text and applies them as a `c.cost = ?` filter, stripping the cost token from the search string.
+- **Cost parsing** — `parseCostFromSearch()` (in `src/lib/search.ts`, tested by `app/tests/search.test.ts`) extracts `\d+c`, `cost:N`, or `Ncost` patterns from query text and applies them as a `c.cost = ?` filter, stripping the cost token from the search string.
 
 ### Image Aggregation
 - **Inline subquery** — a `LEFT JOIN` against a grouped `card_images` subquery pivots the three language variants into columns (`img_en`, `img_ea`, `img_jp`). No separate `card_best_images` table.
@@ -70,7 +69,7 @@ db.ts: queryCards(filters)
 | Index | Column             | Type              |
 |-------|--------------------|-------------------|
 | 0     | `c.id`             | PK string         |
-| 1     | `c.base_id`        | dedup group key   |
+| 1     | `c.base_id`        | variant group key |
 | 2     | `c.name`           | string            |
 | 3     | `c.rarity`         | string            |
 | 4     | `c.category`       | string            |
@@ -93,8 +92,7 @@ db.ts: queryCards(filters)
 | Function | Precedence |
 |----------|-----------|
 | `queryCards` | `COALESCE(img_en, img_ea, img_jp)` |
-| `queryImageUrlsBySets` / `queryAllSetImageUrls` (language='english') | `english-asia > english > japanese` |
-| `queryImageUrlsBySets` / `queryAllSetImageUrls` (language='japanese') | `japanese > english-asia > english` |
+| `queryImageUrlsBySets` / `queryAllSetImageUrls` | Same as `queryCards` (`GRID_IMAGE_COALESCE`), so cached images are the ones the grid shows |
 | `getCardVariants` variant images | `english > english-asia > japanese` |
 
 ## Integration Points

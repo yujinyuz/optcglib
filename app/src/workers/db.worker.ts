@@ -1,22 +1,8 @@
 import initSqlJs from 'sql.js';
 import type { Database } from 'sql.js';
+import { buildFtsQuery, parseCostFromSearch } from '../lib/search';
 
 let db: Database | null = null;
-
-export type WorkerMessage =
-  | { type: 'init' }
-  | { type: 'queryCards'; filters: QueryCardsFilters }
-  | { type: 'queryPacks' }
-  | { type: 'querySets' }
-  | { type: 'queryBlocks' }
-  | { type: 'getCardById'; id: string }
-  | { type: 'getCardPacks'; cardId: string }
-  | { type: 'getCardImages'; cardId: string }
-  | { type: 'getRelatedCards'; cardId: string; types: string[]; limit?: number }
-  | { type: 'getCardVariants'; cardId: string }
-  | { type: 'getStats' }
-  | { type: 'queryImageUrlsBySets'; sets: string[]; language: 'english' | 'japanese' }
-  | { type: 'queryAllSetImageUrls'; language: 'english' | 'japanese' };
 
 export type QueryCardsFilters = {
   search?: string;
@@ -40,23 +26,6 @@ export type QueryCardsFilters = {
   offset?: number;
 };
 
-function parseCostFromSearch(raw: string): { search: string; cost: number | null } {
-  const patterns = [
-    /\b(\d+)c\b/i,      // 7c, 12c
-    /\bcost[:=]?(\d+)\b/i, // cost7, cost:7, cost=7
-    /\b(\d+)cost\b/i,   // 7cost
-  ];
-  for (const re of patterns) {
-    const m = raw.match(re);
-    if (m) {
-      const cost = parseInt(m[1], 10);
-      const cleaned = raw.replace(m[0], ' ').replace(/\s+/g, ' ').trim();
-      return { search: cleaned, cost };
-    }
-  }
-  return { search: raw, cost: null };
-}
-
 function parseJsonArray(value: string | null): string[] {
   if (!value) return [];
   try {
@@ -73,7 +42,6 @@ class QueryBuilder {
   private ctes: Array<{ sql: string; params: (string | number | null)[] }> = [];
   private joins: string[] = [];
   private conditions: Array<{ sql: string; params: (string | number | null)[] }> = [];
-  private orderCols = 'c.sort_order, c.id';
 
   private allParams(): (string | number | null)[] {
     const cteParams = this.ctes.flatMap((c) => c.params);
@@ -101,11 +69,6 @@ class QueryBuilder {
     return this;
   }
 
-  orderBy(cols: string) {
-    this.orderCols = cols;
-    return this;
-  }
-
   private cteSql() {
     return this.ctes.length ? `WITH ${this.ctes.map((c) => c.sql).join(', ')} ` : '';
   }
@@ -119,16 +82,6 @@ class QueryBuilder {
     return sqls.length ? `WHERE ${sqls.join(' AND ')}` : '';
   }
 
-  dedup(table: string, groupByExpr: string) {
-    const subqueryConditions = this.conditions.map((c) => c.sql.replace(/\bc\./g, 'c2.'));
-    const subqueryParams = this.conditions.flatMap((c) => c.params);
-    const whereSql = subqueryConditions.length ? `WHERE ${subqueryConditions.join(' AND ')}` : '';
-    const groupSql = groupByExpr.replace(/\bc\./g, 'c2.');
-    const dedupSql = `c.id IN (SELECT MIN(c2.id) FROM ${table} c2 ${whereSql} GROUP BY ${groupSql})`;
-    this.conditions.push({ sql: dedupSql, params: subqueryParams });
-    return this;
-  }
-
   count(from: string): { sql: string; params: (string | number | null)[] } {
     const sql = `${this.cteSql()}SELECT COUNT(*) as total FROM ${from} ${this.joinSql()} ${this.whereSql()}`.trim();
     return { sql, params: this.allParams() };
@@ -136,13 +89,15 @@ class QueryBuilder {
 
   select(cols: string, from: string, limit?: number, offset?: number): { sql: string; params: (string | number | null)[] } {
     let sql = `${this.cteSql()}SELECT ${cols} FROM ${from} ${this.joinSql()} ${this.whereSql()}`.trim();
-    sql += ` ORDER BY ${this.orderCols}`;
+    sql += ' ORDER BY c.sort_order, c.id';
     const finalParams = [...this.allParams()];
     if (limit !== undefined) { sql += ' LIMIT ?'; finalParams.push(limit); }
     if (offset !== undefined) { sql += ' OFFSET ?'; finalParams.push(offset); }
     return { sql, params: finalParams };
   }
 }
+
+const JP_TRANSLATION_JOIN = "card_translations t ON c.base_id = t.card_id AND t.language = 'japanese'";
 
 function buildCardColumns(preferredLanguage?: 'english' | 'japanese'): string {
   if (preferredLanguage === 'japanese') {
@@ -179,8 +134,8 @@ function queryCards(db: Database, filters: QueryCardsFilters): { cards: unknown[
       raw = parsed.search;
     }
 
-    if (raw && (!scopes || scopes.length === 0)) {
-      const ftsQuery = raw.split(/\s+/).map((w) => (w.endsWith('*') ? w : `${w}*`)).join(' ');
+    const ftsQuery = buildFtsQuery(raw);
+    if (ftsQuery && (!scopes || scopes.length === 0)) {
       q.withCte(
         '_search_ids',
         `SELECT card_id as id FROM cards_fts WHERE search_text MATCH ? UNION SELECT id FROM cards WHERE id LIKE ? OR base_id LIKE ?`,
@@ -251,7 +206,7 @@ function queryCards(db: Database, filters: QueryCardsFilters): { cards: unknown[
   ) ci ON c.id = ci.card_id`);
 
   if (filters.preferredLanguage === 'japanese') {
-    q.leftJoin("card_translations t ON c.base_id = t.card_id AND t.language = 'japanese'");
+    q.leftJoin(JP_TRANSLATION_JOIN);
   }
 
   const limit = filters.limit || 50;
@@ -308,21 +263,11 @@ function getStats(db: Database): { totalCards: number } {
 }
 
 function getCardById(db: Database, id: string, preferredLanguage?: 'english' | 'japanese'): unknown | null {
-  const translationJoin = preferredLanguage === 'japanese'
-    ? " LEFT JOIN card_translations t ON cards.base_id = t.card_id AND t.language = 'japanese'"
-    : '';
-  const cols = preferredLanguage === 'japanese'
-    ? `cards.id, cards.base_id, COALESCE(t.name, cards.name), cards.rarity, cards.category, cards.cost, cards.power, cards.counter,
-       COALESCE(t.effect, cards.effect), COALESCE(t.trigger_text, cards.trigger_text), cards.block_number,
-       cards.colors_json, cards.attributes_json, COALESCE(t.types_json, cards.types_json)`
-    : `id, base_id, name, rarity, category, cost, power, counter,
-       effect, trigger_text, block_number,
-       colors_json, attributes_json, types_json`;
-
+  const translationJoin = preferredLanguage === 'japanese' ? ` LEFT JOIN ${JP_TRANSLATION_JOIN}` : '';
   const result = db.exec(
-    `SELECT ${cols}
-     FROM cards${translationJoin}
-     WHERE UPPER(id) = UPPER(?)`,
+    `SELECT ${buildCardColumns(preferredLanguage)}
+     FROM cards c${translationJoin}
+     WHERE UPPER(c.id) = UPPER(?)`,
     [id]
   );
   if (!result[0]?.values[0]) return null;
@@ -352,28 +297,8 @@ function getCardPacks(db: Database, cardId: string): unknown[] {
   }));
 }
 
-function getCardImages(db: Database, cardId: string): unknown[] {
-  const result = db.exec(
-    `SELECT language, img_full_url FROM card_images
-     WHERE card_id = ? AND img_full_url IS NOT NULL AND img_full_url != ''
-        ORDER BY CASE WHEN language = 'english' THEN 0 ELSE 1 END`,
-    [cardId]
-  );
-  if (!result[0]) return [];
-  return result[0].values.map((row) => ({ language: row[0], imgUrl: row[1] }));
-}
-
 function getCardVariants(db: Database, cardId: string, preferredLanguage?: 'english' | 'japanese'): { variants: unknown[] } {
-  const translationJoin = preferredLanguage === 'japanese'
-    ? " LEFT JOIN card_translations t ON c.base_id = t.card_id AND t.language = 'japanese'"
-    : '';
-  const cols = preferredLanguage === 'japanese'
-    ? `c.id, c.base_id, COALESCE(t.name, c.name), c.rarity, c.category, c.cost, c.power, c.counter,
-       COALESCE(t.effect, c.effect), COALESCE(t.trigger_text, c.trigger_text), c.block_number,
-       c.colors_json, c.attributes_json, COALESCE(t.types_json, c.types_json)`
-    : `c.id, c.base_id, c.name, c.rarity, c.category, c.cost, c.power, c.counter,
-       c.effect, c.trigger_text, c.block_number,
-       c.colors_json, c.attributes_json, c.types_json`;
+  const translationJoin = preferredLanguage === 'japanese' ? ` LEFT JOIN ${JP_TRANSLATION_JOIN}` : '';
 
   const baseIdResult = db.exec(
     `SELECT base_id FROM cards WHERE id = ?`,
@@ -382,7 +307,7 @@ function getCardVariants(db: Database, cardId: string, preferredLanguage?: 'engl
   const baseId = baseIdResult[0]?.values[0]?.[0] as string | null || cardId;
 
   const variantsResult = db.exec(
-    `SELECT ${cols}
+    `SELECT ${buildCardColumns(preferredLanguage)}
      FROM cards c${translationJoin}
      WHERE c.base_id = ?
      ORDER BY c.id`,
@@ -427,39 +352,16 @@ function getCardVariants(db: Database, cardId: string, preferredLanguage?: 'engl
   return { variants };
 }
 
-function getRelatedCards(db: Database, cardId: string, types: string[], limit: number): unknown[] {
-  const q = new QueryBuilder();
-  q.where('c.id != ?', cardId);
+// Must match the grid's image choice in queryCards, or cached images miss offline
+const GRID_IMAGE_COALESCE = `COALESCE(MAX(CASE WHEN ci.language = 'english' THEN ci.img_full_url END), MAX(CASE WHEN ci.language = 'english-asia' THEN ci.img_full_url END), MAX(CASE WHEN ci.language = 'japanese' THEN ci.img_full_url END))`;
 
-  if (types.length > 0) {
-    const likeConditions = types.map(() => 'c.types_json LIKE ?').join(' OR ');
-    q.where(`(${likeConditions})`, ...types.map((t) => `%"${t}"%`));
-  }
-
-  const dataQ = q.select(buildCardColumns(), 'cards c', limit, 0);
-  const dataRes = db.exec(dataQ.sql, dataQ.params);
-
-  const cards: unknown[] = [];
-  if (dataRes[0]) {
-    for (const row of dataRes[0].values) {
-      cards.push(rowToCard(row));
-    }
-  }
-
-  return cards;
-}
-
-function queryImageUrlsBySets(db: Database, sets: string[], language: 'english' | 'japanese'): string[] {
+function queryImageUrlsBySets(db: Database, sets: string[]): string[] {
   if (!sets.length) return [];
   const clauses = sets.map(() => 'c.id LIKE ?').join(' OR ');
   const params = sets.map((s) => `${s}-%`);
 
-  const coalesce = language === 'japanese'
-    ? `COALESCE(MAX(CASE WHEN ci.language = 'japanese' THEN ci.img_full_url END), MAX(CASE WHEN ci.language = 'english-asia' THEN ci.img_full_url END), MAX(CASE WHEN ci.language = 'english' THEN ci.img_full_url END))`
-    : `COALESCE(MAX(CASE WHEN ci.language = 'english-asia' THEN ci.img_full_url END), MAX(CASE WHEN ci.language = 'english' THEN ci.img_full_url END), MAX(CASE WHEN ci.language = 'japanese' THEN ci.img_full_url END))`;
-
   const result = db.exec(
-    `SELECT ${coalesce} as img_url
+    `SELECT ${GRID_IMAGE_COALESCE} as img_url
      FROM cards c
      LEFT JOIN card_images ci ON c.id = ci.card_id
      WHERE (${clauses})
@@ -472,13 +374,9 @@ function queryImageUrlsBySets(db: Database, sets: string[], language: 'english' 
   return result[0].values.map((row) => row[0] as string);
 }
 
-function queryAllSetImageUrls(db: Database, language: 'english' | 'japanese'): Record<string, string[]> {
-  const coalesce = language === 'japanese'
-    ? `COALESCE(MAX(CASE WHEN ci.language = 'japanese' THEN ci.img_full_url END), MAX(CASE WHEN ci.language = 'english-asia' THEN ci.img_full_url END), MAX(CASE WHEN ci.language = 'english' THEN ci.img_full_url END))`
-    : `COALESCE(MAX(CASE WHEN ci.language = 'english-asia' THEN ci.img_full_url END), MAX(CASE WHEN ci.language = 'english' THEN ci.img_full_url END), MAX(CASE WHEN ci.language = 'japanese' THEN ci.img_full_url END))`;
-
+function queryAllSetImageUrls(db: Database): Record<string, string[]> {
   const result = db.exec(
-    `SELECT SUBSTR(c.id, 1, INSTR(c.id, '-') - 1) as set_prefix, ${coalesce} as img_url
+    `SELECT SUBSTR(c.id, 1, INSTR(c.id, '-') - 1) as set_prefix, ${GRID_IMAGE_COALESCE} as img_url
      FROM cards c
      LEFT JOIN card_images ci ON c.id = ci.card_id
      WHERE ci.img_full_url IS NOT NULL AND ci.img_full_url != ''
@@ -539,27 +437,13 @@ self.onmessage = async (e: MessageEvent<{ type: string; id: string; payload?: un
         const { cardId } = p as { cardId: string };
         return getCardPacks(db!, cardId);
       },
-      getCardImages: (p) => {
-        const { cardId } = p as { cardId: string };
-        return getCardImages(db!, cardId);
-      },
-      getRelatedCards: (p) => {
-        const { cardId, types, limit } = p as { cardId: string; types: string[]; limit?: number };
-        return getRelatedCards(db!, cardId, types, limit || 8);
-      },
       getCardVariants: (p) => {
         const { cardId, preferredLanguage } = p as { cardId: string; preferredLanguage?: 'english' | 'japanese' };
         return getCardVariants(db!, cardId, preferredLanguage);
       },
       getStats: () => getStats(db!),
-      queryImageUrlsBySets: (p) => {
-        const { sets, language } = p as { sets: string[]; language: 'english' | 'japanese' };
-        return queryImageUrlsBySets(db!, sets, language);
-      },
-      queryAllSetImageUrls: (p) => {
-        const { language } = p as { language: 'english' | 'japanese' };
-        return queryAllSetImageUrls(db!, language);
-      },
+      queryImageUrlsBySets: (p) => queryImageUrlsBySets(db!, (p as { sets: string[] }).sets),
+      queryAllSetImageUrls: () => queryAllSetImageUrls(db!),
     };
 
     const handler = handlers[type];

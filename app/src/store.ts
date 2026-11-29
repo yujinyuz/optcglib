@@ -168,7 +168,7 @@ interface AppState {
   setOfflineReady: (ready: boolean) => void;
   triggerOfflineToast: () => void;
   dismissOfflineToast: () => void;
-  search: (append?: boolean) => Promise<void>;
+  search: () => Promise<void>;
 }
 
 export const useAppStore = create<AppState>((set, get) => ({
@@ -274,7 +274,8 @@ export const useAppStore = create<AppState>((set, get) => ({
         searching: false,
       });
     } catch (err) {
-      set({ searching: false, error: String(err) });
+      console.error('[loadMore]', err);
+      set({ searching: false });
     }
   },
 
@@ -304,7 +305,6 @@ export const useAppStore = create<AppState>((set, get) => ({
   setLoadExternalImages: (enabled) => {
     localStorage.setItem('optcg-external-images', String(enabled));
     set({ loadExternalImages: enabled });
-    get().search();
   },
 
   setSlowConnection: (slow) => {
@@ -323,7 +323,6 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   setOnlineStatus: (online) => {
     set({ isOnline: online });
-    get().search();
   },
 
   setOfflineReady: (ready) => {
@@ -338,22 +337,25 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ showOfflineToast: false });
   },
 
-  search: async (append = false) => {
-    const { filters, limit, offset, preferredLanguage } = get();
-    set({ searchLoading: true, lastSearchWasAppend: append });
+  // Always a fresh first page; loadMore handles paging. searching:true blocks loadMore meanwhile.
+  search: async () => {
+    const { filters, limit, preferredLanguage } = get();
+    set({ offset: 0, hasMore: false, searching: true, searchLoading: true, lastSearchWasAppend: false });
     try {
       const { cards, total } = await queryCards(
-        buildQueryParams(filters, limit, offset, preferredLanguage)
+        buildQueryParams(filters, limit, 0, preferredLanguage)
       );
       set({
-        cards: append ? [...get().cards, ...cards] : cards,
+        cards,
         totalCards: total,
-        hasMore: offset + cards.length < total,
+        hasMore: cards.length < total,
         searchLoading: false,
         searching: false,
       });
     } catch (err) {
-      set({ searchLoading: false, searching: false, error: String(err) });
+      // Not `error`: that replaces the whole app and is meant for init failures
+      console.error('[search]', err);
+      set({ searchLoading: false, searching: false });
     }
   },
 }));

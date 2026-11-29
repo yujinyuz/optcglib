@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "preview": "vite preview",
+    "test": "node --test tests/",
     "prepare": "cd .. && husky app/.husky"
   },
   "lint-staged": {
