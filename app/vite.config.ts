@@ -30,7 +30,7 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
-      registerType: 'autoUpdate',
+      registerType: 'prompt',
       includeAssets: ['favicon.ico', 'favicon-16x16.png', 'favicon-32x32.png', 'apple-touch-icon.png', 'android-chrome-192x192.png', 'android-chrome-512x512.png', 'icons.svg'],
       manifest: {
         name: 'OPTCG Lib',
@@ -52,8 +52,6 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,wasm,db}'],
         maximumFileSizeToCacheInBytes: 32 * 1024 * 1024, // 32MB headroom for the wasm/DB
-        clientsClaim: true,
-        skipWaiting: true,
         cleanupOutdatedCaches: true,
         runtimeCaching: [
           {
