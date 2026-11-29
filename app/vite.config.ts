@@ -51,7 +51,7 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,wasm,db}'],
-        maximumFileSizeToCacheInBytes: 12 * 1024 * 1024, // 12MB for the wasm/DB
+        maximumFileSizeToCacheInBytes: 32 * 1024 * 1024, // 32MB headroom for the wasm/DB
         clientsClaim: true,
         skipWaiting: true,
         cleanupOutdatedCaches: true,

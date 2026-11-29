@@ -123,7 +123,7 @@ All tables, indexes, and FTS configuration are defined here. The worker queries 
 ## Dependencies
 
 - **sql.js** (WASM) — loaded in worker via `initSqlJs({ locateFile })`
-- **/optcg.db** — fetched at init time (served from `app/public/`, ~10.6 MB, must stay under 12 MB for PWA)
+- **/optcg.db** — fetched at init time (served from `app/public/`, ~13 MB, must stay under the 32 MB PWA precache limit in vite.config.ts)
 - **/sql-wasm-browser.wasm** — sql.js binary (auto-copied by build)
 
 ## Error Handling
