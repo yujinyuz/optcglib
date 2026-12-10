@@ -1,7 +1,7 @@
 import { memo } from 'react'
 import type { Card } from '../types'
 import { COLOR_HEX, RARITY_SHORT, RARITY_FULL, CATEGORY_COLORS } from '../types'
-import { decodeHtmlEntities, renderCardText, highlightSearchText, getAttributeIcon, getAttributeColor, getTextColorForBg, costCircleBg, getExternalImageUrl } from '../utils'
+import { decodeHtmlEntities, escapeHtml, renderCardText, highlightSearchText, getAttributeIcon, getAttributeColor, getTextColorForBg, costCircleBg, getExternalImageUrl } from '../utils'
 import { useAppStore } from '../store'
 import ImageLoader from './ImageLoader'
 
@@ -152,12 +152,12 @@ const CardCard = memo(function CardCard({ card, displayName, disableClick }: Car
 
         {/* Name */}
         <h3 className="mt-0.5 text-sm text-slate-900 dark:text-white text-center leading-snug line-clamp-2 card-name">
-          <span dangerouslySetInnerHTML={{ __html: highlightSearchText(decodeHtmlEntities(displayCardName), search) }} />{variantSuffix && <span className="text-[10px] font-normal text-slate-400 dark:text-[#64748b]">{variantSuffix}</span>}
+          <span dangerouslySetInnerHTML={{ __html: highlightSearchText(escapeHtml(decodeHtmlEntities(displayCardName)), search) }} />{variantSuffix && <span className="text-[10px] font-normal text-slate-400 dark:text-[#64748b]">{variantSuffix}</span>}
         </h3>
 
         {/* Types */}
         <div className="mt-0.5 text-[10px] text-center text-slate-500 dark:text-[#64748b] leading-tight min-h-[14px]">
-          {card.types.length > 0 ? <span dangerouslySetInnerHTML={{ __html: highlightSearchText(card.types.join(' / '), search) }} /> : '\u00A0'}
+          {card.types.length > 0 ? <span dangerouslySetInnerHTML={{ __html: highlightSearchText(escapeHtml(card.types.join(' / ')), search) }} /> : '\u00A0'}
         </div>
 
         {/* Attributes — text labels below types (no-image mode) */}

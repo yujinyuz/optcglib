@@ -1,7 +1,7 @@
 import { create } from 'zustand';
-import { initDB, queryCards, queryPacks, querySets, queryBlocks } from './db';
+import { initDB, queryCards, querySets, queryBlocks } from './db';
 import type { QueryCardsFilters } from './db';
-import type { Card, Pack, CardFilters, SearchScope } from './types';
+import type { Card, CardFilters, SearchScope } from './types';
 import { DEFAULT_FILTERS } from './types';
 
 type Theme = 'light' | 'dark';
@@ -129,7 +129,6 @@ interface AppState {
   error: string | null;
   cards: Card[];
   totalCards: number;
-  packs: Pack[];
   sets: string[];
   blocks: number[];
   filters: CardFilters;
@@ -142,7 +141,6 @@ interface AppState {
   preferredLanguage: PreferredLanguage;
   loadExternalImages: boolean;
   preferAltArt: boolean;
-  isOnline: boolean;
   isSlowConnection: boolean;
   slowConnectionOverride: boolean;
   showSlowToast: boolean;
@@ -160,7 +158,6 @@ interface AppState {
   resetFilters: () => void;
   loadMore: () => Promise<void>;
   setSelectedCard: (card: Card | null) => void;
-  setSelectedCardWithTransition: (card: Card) => void;
   toggleTheme: () => void;
   setPreferredLanguage: (lang: PreferredLanguage) => void;
   imageLanguage: PreferredLanguage;
@@ -170,9 +167,7 @@ interface AppState {
   setSlowConnection: (slow: boolean) => void;
   setSlowConnectionOverride: (override: boolean) => void;
   dismissSlowToast: () => void;
-  setOnlineStatus: (online: boolean) => void;
   setOfflineReady: (ready: boolean) => void;
-  triggerOfflineToast: () => void;
   dismissOfflineToast: () => void;
   search: () => Promise<void>;
 }
@@ -182,7 +177,6 @@ export const useAppStore = create<AppState>((set, get) => ({
   error: null,
   cards: [],
   totalCards: 0,
-  packs: [],
   sets: [],
   blocks: [],
   filters: readUrlFilters(),
@@ -197,7 +191,6 @@ export const useAppStore = create<AppState>((set, get) => ({
   imageLanguage: (['english', 'japanese'] as const).find((l) => l === localStorage.getItem('optcg-image-language')) ?? getInitialLanguage(),
   loadExternalImages: localStorage.getItem('optcg-external-images') !== 'false',
   preferAltArt: localStorage.getItem('optcg-prefer-alt-art') === 'true',
-  isOnline: navigator.onLine,
   isSlowConnection: false,
   slowConnectionOverride: false,
   showSlowToast: false,
@@ -211,12 +204,11 @@ export const useAppStore = create<AppState>((set, get) => ({
     try {
       set({ loading: true, error: null });
       await initDB();
-      const [packs, sets, blocks] = await Promise.all([
-        queryPacks(),
+      const [sets, blocks] = await Promise.all([
         querySets(),
         queryBlocks(),
       ]);
-      set({ packs, sets, blocks, loading: false });
+      set({ sets, blocks, loading: false });
 
       const theme = get().theme;
       document.documentElement.classList.toggle('dark', theme === 'dark');
@@ -290,12 +282,6 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   setSelectedCard: (card) => set({ selectedCard: card }),
 
-  setSelectedCardWithTransition: (card) => {
-    // View Transition name is set by the caller (CardGrid) on the tile element.
-    // The modal reads it via the same CSS name. Just set the card.
-    set({ selectedCard: card })
-  },
-
   toggleTheme: () => {
     set((state) => {
       const newTheme = state.theme === 'dark' ? 'light' : 'dark';
@@ -341,16 +327,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ showSlowToast: false });
   },
 
-  setOnlineStatus: (online) => {
-    set({ isOnline: online });
-  },
-
   setOfflineReady: (ready) => {
     set({ offlineReady: ready, showOfflineToast: ready });
-  },
-
-  triggerOfflineToast: () => {
-    set({ showOfflineToast: true });
   },
 
   dismissOfflineToast: () => {

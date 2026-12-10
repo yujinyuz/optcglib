@@ -1,5 +1,5 @@
 import DOMPurify from 'dompurify'
-import { COLOR_HEX } from './types'
+import { COLOR_HEX, IMAGE_LANGUAGE_ORDER } from './types'
 import type { Card } from './types'
 
 export function getExternalImageUrl(imgUrl: string): string {
@@ -21,6 +21,11 @@ const HTML_ENTITY_MAP: Record<string, string> = {
 export function decodeHtmlEntities(text: string | null | undefined): string {
   if (!text) return ''
   return text.replace(/&(?:amp|lt|gt|quot|#39|apos);/g, (match) => HTML_ENTITY_MAP[match] || match)
+}
+
+/** Escape plain text (names, types from upstream data) before it goes into innerHTML */
+export function escapeHtml(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 }
 
 /**
@@ -119,10 +124,11 @@ export function highlightSearchText(text: string, query: string): string {
   const pattern = words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')
   const regex = new RegExp(`(${pattern})`, 'gi')
   // Split by HTML tags first, only highlight in text segments
+  // Tags and entities are left whole, so a search for "amp" can't split &amp;
   return text
-    .split(/(<[^>]+>)/g)
+    .split(/(<[^>]+>|&#?\w+;)/g)
     .map((segment) => {
-      if (segment.startsWith('<')) return segment
+      if (segment.startsWith('<') || /^&#?\w+;$/.test(segment)) return segment
       return segment.replace(regex, '<mark class="search-highlight">$1</mark>')
     })
     .join('')
@@ -134,9 +140,8 @@ export function highlightSearchText(text: string, query: string): string {
  * Otherwise english is preferred, then english-asia, then japanese.
  */
 export function getLanguagePriority(preferredLanguage: string): Record<string, number> {
-  return preferredLanguage === 'japanese'
-    ? { japanese: 0, 'english-asia': 1, english: 2 }
-    : { english: 0, 'english-asia': 1, japanese: 2 }
+  const order = IMAGE_LANGUAGE_ORDER[preferredLanguage === 'japanese' ? 'japanese' : 'english']
+  return Object.fromEntries(order.map((l, i) => [l, i]))
 }
 
 /** Get kanji icon for a card attribute */

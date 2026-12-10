@@ -1,6 +1,6 @@
 import type { Card } from '../types'
 import { COLOR_HEX, RARITY_SHORT, RARITY_FULL, CATEGORY_COLORS } from '../types'
-import { decodeHtmlEntities, renderCardText, highlightSearchText, getAttributeIcon, getAttributeColor, getTextColorForBg, costCircleBg, getExternalImageUrl, groupImagesByLanguage } from '../utils'
+import { decodeHtmlEntities, escapeHtml, renderCardText, highlightSearchText, getAttributeIcon, getAttributeColor, getTextColorForBg, costCircleBg, getExternalImageUrl, groupImagesByLanguage } from '../utils'
 import ImageLoader from './ImageLoader'
 import PriceLinks from './PriceLinks'
 
@@ -245,13 +245,13 @@ export default function CardDetailContent({
           </div>
 
           <h1 className="mt-0.5 text-2xl text-slate-900 dark:text-white text-center leading-snug card-name">
-            <span dangerouslySetInnerHTML={{ __html: highlightSearchText(decodeHtmlEntities(card.name), search) }} />
+            <span dangerouslySetInnerHTML={{ __html: highlightSearchText(escapeHtml(decodeHtmlEntities(card.name)), search) }} />
             {variantSuffix && <span className="text-sm font-normal text-slate-400 dark:text-[#64748b]">{variantSuffix}</span>}
           </h1>
 
           {card.types.length > 0 && (
             <div className="mt-0.5 text-sm text-center text-slate-500 dark:text-[#94a3b8] truncate">
-              <span dangerouslySetInnerHTML={{ __html: highlightSearchText(card.types.join(' / '), search) }} />
+              <span dangerouslySetInnerHTML={{ __html: highlightSearchText(escapeHtml(card.types.join(' / ')), search) }} />
             </div>
           )}
 

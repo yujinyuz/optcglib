@@ -1,6 +1,7 @@
 import initSqlJs from 'sql.js';
 import type { Database } from 'sql.js';
 import { buildFtsQuery, parseCostFromSearch } from '../lib/search';
+import { IMAGE_LANGUAGE_ORDER } from '../types';
 
 let db: Database | null = null;
 
@@ -153,8 +154,10 @@ function queryCards(db: Database, filters: QueryCardsFilters): { cards: unknown[
           colClauses.push(`c.base_id IN (SELECT card_id FROM card_types WHERE type LIKE ?)`);
           colParams.push(`%${raw}%`);
         } else {
-          const col = s === 'name' ? 'c.name' : s === 'effect' ? 'c.effect' : 'c.trigger_text';
-          colClauses.push(`${col} LIKE ?`);
+          const col = s === 'name' ? 'name' : s === 'effect' ? 'effect' : 'trigger_text';
+          // JP_TRANSLATION_JOIN is added below when Japanese is preferred
+          const expr = filters.preferredLanguage === 'japanese' ? `COALESCE(t.${col}, c.${col})` : `c.${col}`;
+          colClauses.push(`${expr} LIKE ?`);
           colParams.push(`%${raw}%`);
         }
       }
@@ -195,17 +198,6 @@ function queryCards(db: Database, filters: QueryCardsFilters): { cards: unknown[
     q.where('c.base_id = c.id');
   }
 
-  // Inline image aggregation (replaces card_best_images table)
-  q.leftJoin(`(
-    SELECT card_id,
-      MAX(CASE WHEN language = 'english' THEN img_full_url END) as img_en,
-      MAX(CASE WHEN language = 'english-asia' THEN img_full_url END) as img_ea,
-      MAX(CASE WHEN language = 'japanese' THEN img_full_url END) as img_jp
-    FROM card_images
-    WHERE img_full_url IS NOT NULL AND img_full_url != ''
-    GROUP BY card_id
-  ) ci ON c.id = ci.card_id`);
-
   if (filters.preferredLanguage === 'japanese') {
     q.leftJoin(JP_TRANSLATION_JOIN);
   }
@@ -217,7 +209,7 @@ function queryCards(db: Database, filters: QueryCardsFilters): { cards: unknown[
   const countRes = db.exec(countQ.sql, countQ.params);
   const total = (countRes[0]?.values[0]?.[0] as number) || 0;
 
-  const dataQ = q.select(buildCardColumns(filters.preferredLanguage) + `, ${filters.imageLanguage === 'japanese' ? 'COALESCE(ci.img_jp, ci.img_ea, ci.img_en)' : 'COALESCE(ci.img_en, ci.img_ea, ci.img_jp)'} as img_url, EXISTS(SELECT 1 FROM cards cv WHERE cv.base_id = c.base_id AND INSTR(cv.id, '_p') > 0) as has_parallel`, 'cards c', limit, offset);
+  const dataQ = q.select(buildCardColumns(filters.preferredLanguage) + `, (SELECT ${imageCoalesce(filters.imageLanguage)} FROM card_images ci WHERE ci.card_id = c.id AND ci.img_full_url != '') as img_url, EXISTS(SELECT 1 FROM cards cv WHERE cv.base_id = c.base_id AND INSTR(cv.id, '_p') > 0) as has_parallel`, 'cards c', limit, offset);
   const dataRes = db.exec(dataQ.sql, dataQ.params);
 
   const cards: unknown[] = [];
@@ -235,14 +227,6 @@ function queryCards(db: Database, filters: QueryCardsFilters): { cards: unknown[
 
 function placeholders(n: number): string {
   return Array.from({ length: n }, () => '?').join(',');
-}
-
-function queryPacks(db: Database): unknown[] {
-  const result = db.exec('SELECT id, language, prefix, title, label, raw_title FROM packs ORDER BY id');
-  if (!result[0]) return [];
-  return result[0].values.map((row) => ({
-    id: row[0], language: row[1], prefix: row[2], title: row[3], label: row[4], raw_title: row[5],
-  }));
 }
 
 function querySets(db: Database): string[] {
@@ -357,10 +341,11 @@ function getCardVariants(db: Database, cardId: string, preferredLanguage?: 'engl
   return { variants };
 }
 
-// Same order as getLanguagePriority and the grid's pick in queryCards, or cached images miss offline
-const GRID_IMAGE_COALESCE = `COALESCE(MAX(CASE WHEN ci.language = 'english' THEN ci.img_full_url END), MAX(CASE WHEN ci.language = 'english-asia' THEN ci.img_full_url END), MAX(CASE WHEN ci.language = 'japanese' THEN ci.img_full_url END))`;
-const JP_IMAGE_COALESCE = `COALESCE(MAX(CASE WHEN ci.language = 'japanese' THEN ci.img_full_url END), MAX(CASE WHEN ci.language = 'english-asia' THEN ci.img_full_url END), MAX(CASE WHEN ci.language = 'english' THEN ci.img_full_url END))`;
-const imageCoalesce = (lang?: 'english' | 'japanese') => (lang === 'japanese' ? JP_IMAGE_COALESCE : GRID_IMAGE_COALESCE);
+// Best image per card from rows of card_images ci, in IMAGE_LANGUAGE_ORDER (shared with the UI)
+function imageCoalesce(lang?: 'english' | 'japanese'): string {
+  const order = IMAGE_LANGUAGE_ORDER[lang === 'japanese' ? 'japanese' : 'english'];
+  return `COALESCE(${order.map((l) => `MAX(CASE WHEN ci.language = '${l}' THEN ci.img_full_url END)`).join(', ')})`;
+}
 
 function queryImageUrlsBySets(db: Database, sets: string[], imageLanguage?: 'english' | 'japanese'): string[] {
   if (!sets.length) return [];
@@ -414,16 +399,6 @@ self.onmessage = async (e: MessageEvent<{ type: string; id: string; payload?: un
       const buffer = await response.arrayBuffer();
       db = new SQL.Database(new Uint8Array(buffer));
 
-      // Sanity-check: verify the sort_order column exists and report first card
-      try {
-        const check = db.exec("SELECT id, sort_order FROM cards WHERE base_id = id ORDER BY sort_order, id LIMIT 1");
-        if (check[0]?.values[0]) {
-          console.log('[DB] First card:', check[0].values[0][0], 'sort_order:', check[0].values[0][1]);
-        }
-      } catch {
-        console.log('[DB] sort_order column not found — old DB loaded');
-      }
-
       self.postMessage({ type: 'init-done', id });
       return;
     }
@@ -433,7 +408,6 @@ self.onmessage = async (e: MessageEvent<{ type: string; id: string; payload?: un
 
     const handlers: Record<string, (payload: unknown) => unknown> = {
       queryCards: (p) => queryCards(db!, p as QueryCardsFilters),
-      queryPacks: () => queryPacks(db!),
       querySets: () => querySets(db!),
       queryBlocks: () => queryBlocks(db!),
       getCardById: (p) => {

@@ -1,12 +1,3 @@
-export interface Pack {
-  id: string;
-  language: string;
-  prefix: string;
-  title: string;
-  label: string;
-  raw_title: string;
-}
-
 export interface Card {
   id: string;
   base_id: string;
@@ -110,3 +101,9 @@ export const CATEGORY_COLORS: Record<string, string> = {
   Don: '#ec4899',       // pink
 };
 
+
+/** Card art language order. The worker's SQL and the UI's picks both read this, so offline-cached images match. */
+export const IMAGE_LANGUAGE_ORDER = {
+  english: ['english', 'english-asia', 'japanese'],
+  japanese: ['japanese', 'english-asia', 'english'],
+} as const

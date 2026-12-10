@@ -1,4 +1,4 @@
-import type { Card, Pack } from './types';
+import type { Card } from './types';
 import type { QueryCardsFilters } from './workers/db.worker';
 
 export type { QueryCardsFilters };
@@ -47,11 +47,6 @@ export async function initDB(): Promise<void> {
 
 export async function queryCards(filters: QueryCardsFilters): Promise<{ cards: Card[]; total: number }> {
   const result = await sendRequest<{ cards: Card[]; total: number }>('queryCards', filters);
-  return result;
-}
-
-export async function queryPacks(): Promise<Pack[]> {
-  const result = await sendRequest<Pack[]>('queryPacks');
   return result;
 }
 

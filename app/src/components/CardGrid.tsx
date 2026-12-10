@@ -162,6 +162,8 @@ export default function CardGrid() {
   const searchLoading = useAppStore((state) => state.searchLoading)
   const lastSearchWasAppend = useAppStore((state) => state.lastSearchWasAppend)
   const loadMore = useAppStore((state) => state.loadMore)
+  const preferredLanguage = useAppStore((state) => state.preferredLanguage)
+  const imageLanguage = useAppStore((state) => state.imageLanguage)
   const [resultKey, setResultKey] = useState('0')
   const [countPulse, setCountPulse] = useState(false)
   const reducedMotion = prefersReducedMotion()
@@ -182,7 +184,8 @@ export default function CardGrid() {
     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
       {sectionCards.map((card, i) => (
         <CardTile
-          key={card.id}
+          // Language in the key resets a tile's picked/alt art, which carries its own text and image
+          key={`${card.id}-${preferredLanguage}-${imageLanguage}`}
           card={card}
           index={i}
         />

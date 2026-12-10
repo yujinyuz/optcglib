@@ -106,7 +106,6 @@ function App() {
   const error = useAppStore((state) => state.error)
   const selectedCard = useAppStore((state) => state.selectedCard)
   const setSelectedCard = useAppStore((state) => state.setSelectedCard)
-  const setOnlineStatus = useAppStore((state) => state.setOnlineStatus)
   const setSlowConnection = useAppStore((state) => state.setSlowConnection)
   const setOfflineReady = useAppStore((state) => state.setOfflineReady)
   const [loadingMsgIdx, setLoadingMsgIdx] = useState(0)
@@ -134,17 +133,6 @@ function App() {
   useEffect(() => {
     if (offlineReady) setOfflineReady(true)
   }, [offlineReady, setOfflineReady])
-
-  useEffect(() => {
-    const handleOnline = () => setOnlineStatus(true)
-    const handleOffline = () => setOnlineStatus(false)
-    window.addEventListener('online', handleOnline)
-    window.addEventListener('offline', handleOffline)
-    return () => {
-      window.removeEventListener('online', handleOnline)
-      window.removeEventListener('offline', handleOffline)
-    }
-  }, [setOnlineStatus])
 
   useEffect(() => {
     const conn = (navigator as any).connection
