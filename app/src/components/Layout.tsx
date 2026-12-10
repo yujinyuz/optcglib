@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core'
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAppStore } from '../store'
@@ -25,7 +26,7 @@ function isIOSDevice() {
 }
 
 function isStandaloneMode() {
-  return window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true
+  return Capacitor.isNativePlatform() || window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true
 }
 
 function getAndroidInstallGuide() {
