@@ -170,7 +170,7 @@ export default function CardModal({ cardId, onClose }: CardModalProps) {
           {/* Close button */}
           <button
             onClick={handleClose}
-            className="absolute top-3 right-3 z-10 w-11 h-11 rounded-full bg-white/90 dark:bg-black/60 text-slate-500 dark:text-[#94a3b8] hover:text-slate-900 dark:hover:text-white shadow-md hover:shadow-lg hover:scale-105 transition-all flex items-center justify-center"
+            className="sticky top-3 mt-3 mr-3 ml-auto -mb-14 z-10 w-11 h-11 rounded-full bg-white/90 dark:bg-black/60 text-slate-500 dark:text-[#94a3b8] hover:text-slate-900 dark:hover:text-white shadow-md hover:shadow-lg hover:scale-105 transition-all flex items-center justify-center"
             style={{ transition: 'transform 150ms var(--ease-spring-tight), box-shadow 150ms var(--ease-out-quart), color 150ms' }}
             aria-label="Close"
           >
