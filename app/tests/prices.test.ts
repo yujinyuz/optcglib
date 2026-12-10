@@ -14,6 +14,13 @@ test('alt-art id uses the cheapest parallel printing', () => {
   assert.equal(cheapestPrice(data, 'op01-120_p2'), 500)
 })
 
+test('promo parallel named パラレル with plain rarity counts as parallel', () => {
+  const promo = { ...entry('UC', 780), name: '神の裁き(パラレル)(プレミアムカードコレクション)' }
+  const d = { updated: '', cards: { 'OP15-075': [entry('UC', 80), promo] } }
+  assert.equal(cheapestPrice(d, 'OP15-075'), 80)
+  assert.equal(cheapestPrice(d, 'OP15-075_p1'), 780)
+})
+
 test('falls back to any printing, undefined when unknown', () => {
   assert.equal(cheapestPrice(data, 'ST01-001_P1'), 50)
   assert.equal(cheapestPrice(data, 'XX01-001'), undefined)

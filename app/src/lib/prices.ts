@@ -23,7 +23,8 @@ export const yen = new Intl.NumberFormat('ja-JP', { style: 'currency', currency:
 export function cheapestPrice(data: PriceData | null, id: string): number | undefined {
   const [baseId, variant] = id.toUpperCase().split('_')
   const entries = data?.cards[baseId] ?? []
-  const matching = entries.filter((e) => e.rarity.startsWith('P-') === Boolean(variant))
+  // Promo-page parallels keep the plain rarity (UC) and only say パラレル in the name
+  const matching = entries.filter((e) => (e.rarity.startsWith('P-') || e.name.includes('パラレル')) === Boolean(variant))
   // shortcut: picks the cheapest parallel, can't tell _P1 from _P2; map by Yuyu-tei name if that matters
   const latest = (matching.length ? matching : entries).map((e) => e.h[e.h.length - 1][1])
   return latest.length ? Math.min(...latest) : undefined

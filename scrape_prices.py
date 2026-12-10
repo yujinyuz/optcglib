@@ -29,6 +29,8 @@ ALT_RE = re.compile(r'alt="([A-Z0-9]+-\d+)\s+(\S+)\s+([^"]*)"\s+class="card')
 PRICE_RE = re.compile(r'class="d-block text-end[^"]*">\s*([\d,]+)\s*円')
 VER_RE = re.compile(r'value="([^"]+)" class="cart_ver"')
 CID_RE = re.compile(r'value="(\d+)" class="cart_cid"')
+# Every set page's set dropdown; promo pages carry reprints/parallels (e.g. OP15-075 parallel on promo-op20)
+PROMO_RE = re.compile(r'value="(promo-[a-z0-9-]+)"')
 
 
 def set_slugs(db_path: str) -> list[str]:
@@ -91,7 +93,8 @@ def main():
     slugs = args.sets or set_slugs(args.db)
     print(f"Scraping {len(slugs)} sets, {DELAY_SECONDS}s apart: {' '.join(slugs)}")
     scraped, failed = [], []
-    for i, slug in enumerate(slugs, 1):
+    discover = not args.sets
+    for i, slug in enumerate(slugs, 1):  # slugs may grow below; enumerate follows the list
         if i > 1:
             time.sleep(DELAY_SECONDS)
         print(f"({i}/{len(slugs)})", end=" ")
@@ -102,6 +105,11 @@ def main():
             print(f"[{slug}] FAILED: {e}", file=sys.stderr)
             failed.append(slug)
             continue
+        if discover:
+            discover = False
+            promos = sorted(set(PROMO_RE.findall(html)) - set(slugs))
+            print(f"Adding {len(promos)} promo sets: {' '.join(promos)}")
+            slugs += promos
         skipped = html.count('class="card-product') - len(found)
         print(f"[{slug}] parsed {len(found)} cards" + (f" (skipped {skipped} without a card number/price)" if skipped else ""))
         scraped += found
