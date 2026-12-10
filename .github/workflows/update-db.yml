@@ -47,6 +47,18 @@ jobs:
               sys.exit(f"Refusing to commit: dropped more than 10% in {bad}")
           EOF
 
+      # The app's SQL against the new DB: catches upstream data that breaks search, filters or images
+      - name: Set up Node
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: '24'
+
+      - name: Run app query tests on the new database
+        working-directory: app
+        run: |
+          npm ci
+          npm test
+
       - name: Commit and push if changed
         run: |
           git config user.name "github-actions[bot]"
