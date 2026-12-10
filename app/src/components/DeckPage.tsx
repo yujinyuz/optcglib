@@ -102,6 +102,17 @@ export default function DeckPage() {
     setEntries((prev) => prev.map((e) => (e.id === entry.id ? { ...e, id } : e)))
   }
 
+  // Every card with alt art goes to its first alt; if they're all on alts already, back to base
+  const withAlts = entries.filter((e) => cards[e.id]?.has_parallel)
+  const anyBase = withAlts.some((e) => e.id === baseOf(e.id))
+  const toggleAlts = async () => {
+    const swaps = await Promise.all(withAlts.filter((e) => (e.id === baseOf(e.id)) === anyBase).map(async (e) =>
+      [e.id, anyBase ? await getNextArt(cards[e.id]!, preferredLanguage) : await getCardById(baseOf(e.id), preferredLanguage)] as const))
+    const next = new Map(swaps.flatMap(([from, card]) => (card ? [[from, card] as const] : [])))
+    setCards((prev) => ({ ...prev, ...Object.fromEntries([...next.values()].map((c) => [c.id.toUpperCase(), c])) }))
+    setEntries((prev) => prev.map((e) => (next.has(e.id) ? { ...e, id: next.get(e.id)!.id.toUpperCase() } : e)))
+  }
+
   const importFromClipboard = async () => {
     let clip: string | null
     try {
@@ -166,6 +177,9 @@ export default function DeckPage() {
         </span>
         <button className={button} aria-pressed={showPrices} disabled={!prices} onClick={togglePrices}>
           {showPrices ? 'Hide prices' : 'Show prices'}
+        </button>
+        <button className={button} disabled={!withAlts.length} onClick={toggleAlts}>
+          {anyBase || !withAlts.length ? 'Use alt arts' : 'Use base arts'}
         </button>
         {showPrices && prices && entries.length > 0 && (
           <span className="text-sm text-slate-600 dark:text-[#94a3b8]" title={`Cheapest Yuyu-Tei printing of each card (parallel price for alt arts), as of ${prices.updated}`}>
