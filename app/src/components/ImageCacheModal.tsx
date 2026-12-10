@@ -1,51 +1,9 @@
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { useAppStore } from '../store'
 import { queryImageUrlsBySets, queryAllSetImageUrls } from '../db'
-import { getExternalImageUrl, formatBytes } from '../utils'
+import { getExternalImageUrl } from '../utils'
+import { cachedImageUrls } from '../lib/imageCache'
 import { prefersReducedMotion } from '../lib/spring'
-
-/* ── Helpers ─────────────────────────────────────────────────── */
-
-async function readCacheInfo(): Promise<{ count: number; size: number }> {
-  if (!('caches' in window)) return { count: 0, size: 0 }
-  const allNames = await caches.keys()
-  let count = 0
-  let size = 0
-  for (const name of allNames) {
-    const cache = await caches.open(name)
-    const reqs = await cache.keys()
-    const hasImages = reqs.some((r) => r.url.includes('serveproxy.com'))
-    if (!hasImages) continue
-    for (const req of reqs) {
-      if (!req.url.includes('serveproxy.com')) continue
-      const res = await cache.match(req)
-      if (res) {
-        try {
-          const blob = await res.blob()
-          size += blob.size
-          count++
-        } catch {
-          // skip entries that can't be read
-        }
-      }
-    }
-  }
-  return { count, size }
-}
-
-async function getCachedProxyUrlSet(): Promise<Set<string>> {
-  const set = new Set<string>();
-  if (!('caches' in window)) return set;
-  const allNames = await caches.keys();
-  for (const name of allNames) {
-    const cache = await caches.open(name);
-    const reqs = await cache.keys();
-    for (const req of reqs) {
-      if (req.url.includes('serveproxy.com')) set.add(req.url);
-    }
-  }
-  return set;
-}
 
 /* ── Component ───────────────────────────────────────────────── */
 
@@ -61,7 +19,7 @@ export default function ImageCacheModal({ isOpen, onClose }: ImageCacheModalProp
 
   const [sets] = useState<string[]>(() => storeSets)
   const [selectedSets, setSelectedSets] = useState<string[]>([])
-  const [cacheInfo, setCacheInfo] = useState<{ count: number; size: number } | null>(null)
+  const [cacheInfo, setCacheInfo] = useState<number | null>(null)
   const [progress, setProgress] = useState<{ total: number; done: number; failed: number } | null>(null)
   const [caching, setCaching] = useState(false)
   const [setStatus, setSetStatus] = useState<Record<string, { total: number; cached: number }>>({})
@@ -87,7 +45,7 @@ export default function ImageCacheModal({ isOpen, onClose }: ImageCacheModalProp
   const refreshSetStatus = useCallback(async () => {
     const [allUrls, cachedSet] = await Promise.all([
       queryAllSetImageUrls(useAppStore.getState().imageLanguage),
-      getCachedProxyUrlSet(),
+      cachedImageUrls(),
     ]);
     const next: Record<string, { total: number; cached: number }> = {};
     for (const [set, urls] of Object.entries(allUrls)) {
@@ -121,7 +79,7 @@ export default function ImageCacheModal({ isOpen, onClose }: ImageCacheModalProp
     if (!isOpen) return
     abortRef.current = false
     Promise.all([
-      readCacheInfo().then(setCacheInfo),
+      cachedImageUrls().then((u) => setCacheInfo(u.size)),
       // eslint-disable-next-line react-hooks/set-state-in-effect -- sets state only after its awaits
       refreshSetStatus(),
     ])
@@ -172,11 +130,11 @@ export default function ImageCacheModal({ isOpen, onClose }: ImageCacheModalProp
       // error during caching
     } finally {
       setCaching(false)
-      const [info] = await Promise.all([
-        readCacheInfo(),
+      const [urls] = await Promise.all([
+        cachedImageUrls(),
         refreshSetStatus(),
       ])
-      setCacheInfo(info)
+      setCacheInfo(urls.size)
     }
   }, [selectedSets, caching, refreshSetStatus])
 
@@ -194,7 +152,7 @@ export default function ImageCacheModal({ isOpen, onClose }: ImageCacheModalProp
       }
     }
     Promise.all([
-      readCacheInfo().then(setCacheInfo),
+      cachedImageUrls().then((u) => setCacheInfo(u.size)),
       refreshSetStatus(),
     ])
   }, [caching, refreshSetStatus])
@@ -251,10 +209,10 @@ export default function ImageCacheModal({ isOpen, onClose }: ImageCacheModalProp
             <div className="text-sm text-slate-700 dark:text-[#cbd5e1]">
               {cacheInfo === null ? (
                 <span className="text-slate-400 dark:text-[#64748b]">Loading...</span>
-              ) : cacheInfo.count > 0 ? (
+              ) : cacheInfo > 0 ? (
                 <>
-                  <span className="font-medium text-slate-900 dark:text-white">{cacheInfo.count}</span>
-                  {' '}images · {formatBytes(cacheInfo.size)}
+                  <span className="font-medium text-slate-900 dark:text-white">{cacheInfo}</span>
+                  {' '}images
                 </>
               ) : (
                 <span className="text-slate-400 dark:text-[#64748b]">No images cached yet</span>

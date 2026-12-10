@@ -1,12 +1,7 @@
 import { useState, useEffect } from 'react'
 import { getStats } from '../db'
 import { formatBytes } from '../utils'
-
-interface CacheInfo {
-  count: number
-  size: number
-  cacheNames: string[]
-}
+import { cachedImageUrls } from '../lib/imageCache'
 
 interface DebugData {
   buildTime: string
@@ -21,7 +16,6 @@ interface DebugData {
   screenSize: string
   dpr: number
   cacheCount: number
-  cacheSize: number
 }
 
 function formatDate(iso: string): string {
@@ -33,42 +27,6 @@ function formatDate(iso: string): string {
     hour: '2-digit',
     minute: '2-digit',
   })
-}
-
-async function findImageCaches(): Promise<string[]> {
-  const allNames = await caches.keys()
-  const result: string[] = []
-  for (const name of allNames) {
-    const cache = await caches.open(name)
-    const reqs = await cache.keys()
-    const hasImages = reqs.some((r) => r.url.includes('serveproxy.com'))
-    if (hasImages) result.push(name)
-  }
-  return result
-}
-
-async function readCacheInfo(): Promise<CacheInfo> {
-  const imageCacheNames = await findImageCaches()
-  let count = 0
-  let size = 0
-  for (const name of imageCacheNames) {
-    const cache = await caches.open(name)
-    const reqs = await cache.keys()
-    for (const req of reqs) {
-      if (!req.url.includes('serveproxy.com')) continue
-      const res = await cache.match(req)
-      if (res) {
-        try {
-          const blob = await res.blob()
-          size += blob.size
-          count++
-        } catch {
-          // ignore
-        }
-      }
-    }
-  }
-  return { count, size, cacheNames: imageCacheNames }
 }
 
 async function fetchDbSize(): Promise<number | null> {
@@ -121,7 +79,7 @@ export default function DebugInfo() {
           withTimeout(fetchDbSize(), 3000, null),
           withTimeout(getSwState(), 3000, 'unknown'),
           withTimeout(getStorageEstimate(), 3000, { used: null, quota: null }),
-          withTimeout(readCacheInfo(), 3000, { count: 0, size: 0, cacheNames: [] }),
+          withTimeout(cachedImageUrls(), 3000, new Set<string>()),
         ])
 
         if (cancelled) return
@@ -138,8 +96,7 @@ export default function DebugInfo() {
           storageQuota: storage.quota,
           screenSize: `${window.screen.width}x${window.screen.height}`,
           dpr: window.devicePixelRatio,
-          cacheCount: cacheInfo.count,
-          cacheSize: cacheInfo.size,
+          cacheCount: cacheInfo.size,
         })
       } catch {
         // ignore
