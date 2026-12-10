@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { getCardById, queryCards } from '../db'
 import { getNextArt } from '../lib/art'
@@ -9,6 +9,7 @@ import { getExternalImageUrl } from '../utils'
 import CardCard from './CardCard'
 
 const STORAGE_KEY = 'optcg-deck'
+const VIEW_KEY = 'optcg-deck-view'
 
 const button = 'px-3 py-1.5 text-sm font-medium rounded-lg border border-slate-200 dark:border-[#2e303a] hover:bg-slate-100 dark:hover:bg-[#1a1d2e] disabled:opacity-40'
 const stepButton = 'w-8 h-8 rounded-lg text-lg leading-none font-bold bg-slate-100 dark:bg-[#25283a] hover:bg-slate-200 dark:hover:bg-[#2e303a] active:scale-95'
@@ -23,8 +24,11 @@ export default function DeckPage() {
   const showImages = useAppStore((s) => s.loadExternalImages && (!s.isSlowConnection || s.slowConnectionOverride))
   const [cards, setCards] = useState<Record<string, Card | null>>({})
   const [query, setQuery] = useState('')
+  const [resultsOpen, setResultsOpen] = useState(false)
+  const searchRef = useRef<HTMLDivElement>(null)
   const [results, setResults] = useState<Card[]>([])
   const [message, setMessage] = useState('')
+  const [view, setView] = useState(() => localStorage.getItem(VIEW_KEY) === 'grid' ? 'grid' : 'compact')
 
   const text = formatDeckList(entries)
   const total = entries.reduce((sum, e) => sum + e.count, 0)
@@ -55,6 +59,16 @@ export default function DeckPage() {
     }, 200)
     return () => { cancelled = true; clearTimeout(timer) }
   }, [query, preferredLanguage])
+
+  // Tap outside the search box/results to close the dropdown (phones have no Escape key)
+  useEffect(() => {
+    if (!resultsOpen) return
+    const onDown = (e: PointerEvent) => {
+      if (!searchRef.current?.contains(e.target as Node)) setResultsOpen(false)
+    }
+    document.addEventListener('pointerdown', onDown)
+    return () => document.removeEventListener('pointerdown', onDown)
+  }, [resultsOpen])
 
   const flash = (msg: string) => {
     setMessage(msg)
@@ -99,6 +113,23 @@ export default function DeckPage() {
     flash(what === 'link' ? 'Share link copied' : 'Deck list copied')
   }
 
+  const pickView = (v: 'grid' | 'compact') => {
+    setView(v)
+    localStorage.setItem(VIEW_KEY, v)
+  }
+
+  // compact: the count is shown as a badge on the image instead
+  const controls = (e: DeckEntry, card: Card, compact = false) => (
+    <>
+      <button className={stepButton} onClick={() => change(e, -1)} aria-label={`Remove one ${card.name}`}>−</button>
+      {!compact && <span className="w-6 text-center font-bold tabular-nums" aria-label="Copies">{e.count}</span>}
+      <button className={stepButton} onClick={() => change(e, 1)} aria-label={`Add one ${card.name}`}>+</button>
+      {card.has_parallel && (
+        <button className={`${stepButton} text-sm`} onClick={() => switchArt(e)} aria-label={`Switch art for ${card.name}`} title="Switch art">⇄</button>
+      )}
+    </>
+  )
+
   const countOf = (id: string) => entries.find((e) => baseOf(e.id) === baseOf(id.toUpperCase()))?.count ?? 0
 
   return (
@@ -111,20 +142,34 @@ export default function DeckPage() {
         <span className="text-sm text-slate-600 dark:text-[#94a3b8]">
           <span className="font-medium text-slate-900 dark:text-white">{total}</span> cards
         </span>
+        <span className="ml-auto inline-flex rounded-lg border border-slate-200 dark:border-[#2e303a] overflow-hidden text-sm" role="group" aria-label="View">
+          {(['grid', 'compact'] as const).map((v) => (
+            <button
+              key={v}
+              aria-pressed={view === v}
+              onClick={() => pickView(v)}
+              className={`px-3 py-1.5 capitalize ${view === v ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'hover:bg-slate-100 dark:hover:bg-[#1a1d2e]'}`}
+            >
+              {v}
+            </button>
+          ))}
+        </span>
         <span role="status" className="text-sm text-emerald-600 dark:text-emerald-400">{message}</span>
       </div>
 
-      <div className="relative">
+      <div className="relative" ref={searchRef}>
         <input
           type="search"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => { setQuery(e.target.value); setResultsOpen(true) }}
+          onFocus={() => setResultsOpen(true)}
+          onKeyDown={(e) => { if (e.key === 'Escape') setResultsOpen(false) }}
           placeholder="Search cards to add (name, effect, OP16-002)…"
           aria-label="Search cards to add"
-          className="w-full text-sm rounded-lg px-3 py-2 bg-white dark:bg-[#1a1d2e] border border-slate-200 dark:border-[#2e303a]"
+          className="w-full text-base sm:text-sm rounded-lg px-3 py-2 bg-white dark:bg-[#1a1d2e] border border-slate-200 dark:border-[#2e303a]"
         />
-        {query.trim() && results.length > 0 && (
-          <ul className="mt-1 max-h-80 overflow-y-auto rounded-lg border border-slate-200 dark:border-[#2e303a] bg-white dark:bg-[#1a1d2e] divide-y divide-slate-100 dark:divide-[#25283a]">
+        {resultsOpen && query.trim() && results.length > 0 && (
+          <ul className="absolute left-0 right-0 top-full z-30 mt-1 shadow-lg max-h-[50vh] overflow-y-auto rounded-lg border border-slate-200 dark:border-[#2e303a] bg-white dark:bg-[#1a1d2e] divide-y divide-slate-100 dark:divide-[#25283a]">
             {results.map((card) => (
               <li key={card.id} className="flex items-center gap-2 px-3 py-1.5 text-sm">
                 {showImages && card.img_url && (
@@ -152,21 +197,42 @@ export default function DeckPage() {
         </div>
       )}
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
-        {entries.map((e) => cards[e.id] && (
-          <div key={e.id} className="flex flex-col gap-1.5">
-            <CardCard card={cards[e.id]!} />
-            <div className="flex items-center justify-center gap-3">
-              <button className={stepButton} onClick={() => change(e, -1)} aria-label={`Remove one ${cards[e.id]!.name}`}>−</button>
-              <span className="w-6 text-center font-bold tabular-nums" aria-label="Copies">{e.count}</span>
-              <button className={stepButton} onClick={() => change(e, 1)} aria-label={`Add one ${cards[e.id]!.name}`}>+</button>
-              {cards[e.id]!.has_parallel && (
-                <button className={`${stepButton} text-sm`} onClick={() => switchArt(e)} aria-label={`Switch art for ${cards[e.id]!.name}`} title="Switch art">⇄</button>
-              )}
+      {view === 'grid' ? (
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
+          {entries.map((e) => cards[e.id] && (
+            <div key={e.id} className="flex flex-col gap-1.5">
+              <CardCard card={cards[e.id]!} />
+              <div className="flex items-center justify-center gap-3">{controls(e, cards[e.id]!)}</div>
             </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      ) : (
+        <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-8 xl:grid-cols-10 gap-2">
+          {entries.map((e) => {
+            const card = cards[e.id]
+            if (!card) return null
+            return (
+              <div key={e.id} className="flex flex-col gap-1">
+                <button
+                  className="relative aspect-[5/7] rounded-lg overflow-hidden bg-slate-100 dark:bg-[#1a1d2e] hover:-translate-y-0.5 transition-transform"
+                  onClick={() => useAppStore.getState().setSelectedCard(card)}
+                  aria-label={card.name}
+                >
+                  {showImages && card.img_url ? (
+                    <img src={getExternalImageUrl(card.img_url)} alt="" loading="lazy" className="w-full h-full object-cover" />
+                  ) : (
+                    <span className="p-1.5 text-xs text-left block">
+                      <span className="font-mono text-slate-500 dark:text-[#64748b]">{card.id}</span><br />{card.name}
+                    </span>
+                  )}
+                  <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded-full bg-slate-900/85 text-white text-xs font-bold">×{e.count}</span>
+                </button>
+                <div className="flex items-center justify-center gap-1">{controls(e, card, true)}</div>
+              </div>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }
