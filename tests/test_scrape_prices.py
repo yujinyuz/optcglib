@@ -13,7 +13,7 @@ class="d-block text-end {cls}">
 '''
 
 PAGE = (
-    BLOCK.format(rarity="L", name="エース", cls="", price="480", cid="10001")
+    BLOCK.format(rarity="L", name="エース&amp;サボ", cls="", price="480", cid="10001")
     + BLOCK.format(rarity="P-L", name="エース(パラレル)", cls=" text-danger", price="2,980", cid="10002")
     + BLOCK.format(rarity="-", name="ドン!!カード", cls="", price="50", cid="10149").replace("OP16-001 ", "- ")
 )
@@ -26,6 +26,7 @@ class ScrapePricesTests(unittest.TestCase):
             [(c["base_id"], c["rarity"], c["cid"], c["price"]) for c in cards],
             [("OP16-001", "L", "op16/10001", 480), ("OP16-001", "P-L", "op16/10002", 2980)],
         )
+        self.assertEqual(cards[0]["name"], "エース&サボ")
 
     def test_merge_appends_only_on_change(self) -> None:
         cards = scrape_prices.parse_set_page(PAGE)

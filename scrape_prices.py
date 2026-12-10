@@ -16,6 +16,7 @@ import sqlite3
 import sys
 import time
 import urllib.request
+from html import unescape
 from datetime import date
 from pathlib import Path
 
@@ -49,7 +50,7 @@ def parse_set_page(html: str) -> list[dict]:
         cards.append({
             "base_id": alt.group(1),
             "rarity": alt.group(2),
-            "name": alt.group(3),
+            "name": unescape(alt.group(3)),  # alt text is HTML-escaped (&amp;)
             "cid": f"{ver.group(1)}/{cid.group(1)}",
             "price": int(price.group(1).replace(",", "")),
         })
