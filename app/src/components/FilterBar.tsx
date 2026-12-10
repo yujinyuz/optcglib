@@ -112,12 +112,13 @@ function DualRangeSlider({
 
   const handleMinChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = Number(e.target.value)
-    if (val <= (max ?? absoluteMax)) onMinChange(val)
+    // At the end of the track means "no limit": 0 would still drop cards with no value (Events have no power)
+    if (val <= (max ?? absoluteMax)) onMinChange(val === absoluteMin ? null : val)
   }
 
   const handleMaxChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = Number(e.target.value)
-    if (val >= (min ?? absoluteMin)) onMaxChange(val)
+    if (val >= (min ?? absoluteMin)) onMaxChange(val === absoluteMax ? null : val)
   }
 
   const displayValue = (v: number | null, fallback: number) => {

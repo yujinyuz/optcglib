@@ -399,6 +399,8 @@ function TopSearchBar({ onFocusChange }: { onFocusChange: (focused: boolean) => 
     setSearchInput(value)
     if (debounceRef.current) clearTimeout(debounceRef.current)
     debounceRef.current = setTimeout(() => {
+      // Skip if the box was reset meanwhile (logo click, chip ✕), or the old text would come back
+      if (useAppStore.getState().searchInput !== value) return
       setSearchFilter(value)
     }, 300)
   }, [setSearchInput, setSearchFilter])
@@ -458,6 +460,9 @@ function formatRangeLabel(min: number | null, max: number | null, defaultMin: st
 }
 
 /** Active filter chips shown below navbar */
+// Chip removal runs after the exit animation, so it reads filters then; the render's copy may be stale
+const now = () => useAppStore.getState().filters
+
 function ActiveFilterChips() {
   const filters = useAppStore((state) => state.filters)
   const setFilters = useAppStore((state) => state.setFilters)
@@ -479,33 +484,33 @@ function ActiveFilterChips() {
     filters.colors.forEach((c) => chips.push({
       key: `color-${c}`,
       label: c,
-      onRemove: () => setFilters({ colors: filters.colors.filter((v) => v !== c) }),
+      onRemove: () => setFilters({ colors: now().colors.filter((v) => v !== c) }),
       color: COLOR_HEX[c],
     }))
 
     filters.categories.forEach((c) => chips.push({
       key: `cat-${c}`,
       label: c === 'Don' ? 'DON!!' : c,
-      onRemove: () => setFilters({ categories: filters.categories.filter((v) => v !== c) }),
+      onRemove: () => setFilters({ categories: now().categories.filter((v) => v !== c) }),
       color: CATEGORY_COLORS[c],
     }))
 
     filters.rarities.forEach((r) => chips.push({
       key: `rarity-${r}`,
       label: RARITY_SHORT[r] || r,
-      onRemove: () => setFilters({ rarities: filters.rarities.filter((v) => v !== r) }),
+      onRemove: () => setFilters({ rarities: now().rarities.filter((v) => v !== r) }),
     }))
 
     filters.attributes.forEach((a) => chips.push({
       key: `attr-${a}`,
       label: a,
-      onRemove: () => setFilters({ attributes: filters.attributes.filter((v) => v !== a) }),
+      onRemove: () => setFilters({ attributes: now().attributes.filter((v) => v !== a) }),
     }))
 
     filters.sets.forEach((s) => chips.push({
       key: `set-${s}`,
       label: s,
-      onRemove: () => setFilters({ sets: filters.sets.filter((v) => v !== s) }),
+      onRemove: () => setFilters({ sets: now().sets.filter((v) => v !== s) }),
     }))
 
     if (filters.blockMin != null || filters.blockMax != null) {
@@ -523,6 +528,12 @@ function ActiveFilterChips() {
       const min = formatPowerValue(filters.powerMin) || '0'
       const max = formatPowerValue(filters.powerMax) || '13k'
       chips.push({ key: 'power', label: `Power ${min}–${max}`, onRemove: () => setFilters({ powerMin: null, powerMax: null }) })
+    }
+
+    if (filters.counterMin != null || filters.counterMax != null) {
+      const min = formatPowerValue(filters.counterMin) || '0'
+      const max = formatPowerValue(filters.counterMax) || '2k'
+      chips.push({ key: 'counter', label: `Counter ${min}–${max}`, onRemove: () => setFilters({ counterMin: null, counterMax: null }) })
     }
 
     return chips
