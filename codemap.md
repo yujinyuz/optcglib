@@ -175,7 +175,7 @@ vendor/punk-records/  (git clone of buhbbl/punk-records)
 | `app/` | [`app/codemap.md`](app/codemap.md) | Build tooling, Vite config, PWA, TypeScript |
 | `app/src/` | [`app/src/codemap.md`](app/src/codemap.md) | Core app layer — store, db client, types, utils, CSS |
 | `app/src/components/` | [`app/src/components/codemap.md`](app/src/components/codemap.md) | React components — grid, cards, filters, modals |
-| `app/src/lib/` | [`app/src/lib/codemap.md`](app/src/lib/codemap.md) | Shared libraries — filters, gestures, spring animations |
+| `app/src/lib/` | [`app/src/lib/codemap.md`](app/src/lib/codemap.md) | Shared logic — SQL queries, search parsing, deck lists, prices |
 | `app/src/workers/` | [`app/src/workers/codemap.md`](app/src/workers/codemap.md) | Web Worker — all SQLite queries, QueryBuilder, FTS search |
 
 ## Key Constraints

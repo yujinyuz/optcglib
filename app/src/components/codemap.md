@@ -21,7 +21,6 @@ App shell owned by React Router. Renders a fixed navbar (`TopSearchBar`), active
 Main card listing view. Renders a responsive CSS grid (2–6 columns) of `CardTile` wrappers around `CardCard`.
 
 - **`InfiniteScrollSentinel`** — A `div` at the bottom observed by `IntersectionObserver` with 200px `rootMargin`. Calls `loadMore()` from the store when visible.
-- **`PullToRefresh`** — Mobile-only (hidden at `sm:` breakpoint). Uses `useSwipe` from `lib/gesture` with `direction: 'y'`. Drag distance drives rotation of an anchor icon; threshold 80px triggers `init()` to re-fetch.
 - **`CardTile`** — Wraps each `CardCard` with `disableClick` to delegate click handling upward. Applies spring entrance animations (staggered by 16ms per card, capped at 250ms). Uses CSS `viewTransitionName` for `startViewTransition` API.
 - **State management**: Uses `resultKey` (incremented after each search completes) to force re-mount animation. Shows `SkeletonCard` placeholders during initial loading, and an empty-state with "No cards match those filters" and "clear all filters" link when no results.
 
@@ -59,7 +58,7 @@ Pure presentational component shared by both `CardDetail` (page mode) and `CardM
 Full-screen modal overlay for browsing card details. Triggered by `setSelectedCard` in the store.
 
 - **Keyboard**: Escape to close, ArrowLeft/ArrowRight for prev/next navigation (nested: Escape first closes zoom before dismissing modal).
-- **Swipe**: Horizontal swipe via `useSwipe` with resistance-based drag. Left/right gestures navigate cards; partial swipes snap back.
+- **Swipe**: touch-only, mostly-sideways swipe of 80px+ moves to the previous/next grid card. Alt-art cards are found by base id.
 - **Prev/Next**: Arrow buttons positioned on sides, visible when adjacent cards exist in the current result list.
 - **Image zoom**: Click main/alt image sets `zoomedImg` URL; renders full-screen black overlay with `cursor-zoom-out`. Escape or click to dismiss.
 - **Scroll**: `scrollTop` reset on card change. Body scroll lock with `paddingRight` accounting for scrollbar width.
@@ -202,7 +201,6 @@ TogglePill onClick → toggle('colors', 'Red')
 | `types.ts` | CardCard, CardDetailContent, FilterBar, HelpModal, Layout | Types (Card, CardFilters) and constants (COLOR_HEX, RARITY_SHORT, CATEGORY_COLORS, ALL_COLORS, etc.) |
 | `utils.ts` | CardCard, CardDetailContent, ImageCacheModal, DebugInfo | decodeHtmlEntities, renderCardText, highlightSearchText, getAttributeIcon, getAttributeColor, getExternalImageUrl, groupImagesByLanguage, formatBytes, costCircleBg |
 | `lib/spring.ts` | CardGrid, CardModal, Layout, AboutModal, HelpModal, ImageCacheModal, FilterFAB | prefersReducedMotion() |
-| `lib/gesture.ts` | CardGrid, CardModal | useSwipe, snapBack |
 | `lib/filters.ts` | Layout, FilterFAB | getActiveFilterCount |
 | `installPrompt.ts` | Layout | InstallPrompt subscription |
 
