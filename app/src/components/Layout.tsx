@@ -388,6 +388,8 @@ function SettingsMenu({ deferredPrompt, onInstall, installSuccess }: {
   )
 }
 
+const RECENT_KEY = 'optcg-recent-searches'
+
 function TopSearchBar({ onFocusChange }: { onFocusChange: (focused: boolean) => void }) {
   const searchInput = useAppStore((state) => state.searchInput)
   const setSearchInput = useAppStore((state) => state.setSearchInput)
@@ -405,6 +407,21 @@ function TopSearchBar({ onFocusChange }: { onFocusChange: (focused: boolean) => 
     }, 300)
   }, [setSearchInput, setSearchFilter])
 
+  const [focused, setFocused] = useState(false)
+  const [recent, setRecent] = useState<string[]>(() => {
+    try { return JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]') } catch { return [] }
+  })
+  // Saved on blur (Enter blurs too), so half-typed debounce states don't pile up
+  const saveRecent = (term: string) => {
+    term = term.trim()
+    if (!term) return
+    const next = [term, ...recent.filter((t) => t !== term)].slice(0, 8)
+    setRecent(next)
+    localStorage.setItem(RECENT_KEY, JSON.stringify(next))
+  }
+  const q = searchInput.trim().toLowerCase()
+  const suggestions = focused ? recent.filter((t) => t.toLowerCase().includes(q) && t.toLowerCase() !== q) : []
+
   return (
     <div className="relative flex-1 min-w-0 max-w-xs">
       <input
@@ -413,8 +430,9 @@ function TopSearchBar({ onFocusChange }: { onFocusChange: (focused: boolean) => 
         placeholder="Search..."
         value={searchInput}
         onChange={(e) => handleChange(e.target.value)}
-        onFocus={() => onFocusChange(true)}
-        onBlur={() => onFocusChange(false)}
+        onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
+        onFocus={() => { setFocused(true); onFocusChange(true) }}
+        onBlur={() => { setFocused(false); onFocusChange(false); saveRecent(useAppStore.getState().searchInput) }}
         className={`w-full bg-transparent border-0 border-b rounded-none pl-2 pr-14 py-2 text-base sm:text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-[#64748b] focus:outline-none focus:ring-0 focus-visible:outline-none transition-colors ${searchLoading ? 'border-[#3b82f6] dark:border-[#60a5fa]' : 'border-slate-300 dark:border-[#3a3d4a] focus:border-slate-900 dark:focus:border-white'}`}
       />
       <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
@@ -438,6 +456,33 @@ function TopSearchBar({ onFocusChange }: { onFocusChange: (focused: boolean) => 
           </svg>
         )}
       </div>
+      {suggestions.length > 0 && (
+        <ul
+          aria-label="Recent searches"
+          className="absolute left-0 right-0 top-full z-50 mt-1 shadow-lg max-h-[50vh] overflow-y-auto rounded-lg border border-slate-200 dark:border-[#2e303a] bg-white dark:bg-[#1a1d2e] py-1"
+        >
+          {suggestions.map((term) => (
+            <li key={term}>
+              <button
+                type="button"
+                // mousedown + preventDefault keeps focus on the input until the pick is applied
+                onMouseDown={(e) => {
+                  e.preventDefault()
+                  setSearchInput(term)
+                  setSearchFilter(term)
+                  ;(document.activeElement as HTMLElement | null)?.blur()
+                }}
+                className="w-full flex items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#25283a]"
+              >
+                <svg className="w-4 h-4 shrink-0 text-slate-400 dark:text-[#64748b]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span className="truncate">{term}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   )
 }
