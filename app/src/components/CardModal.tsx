@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { useAppStore } from '../store'
 import { prefersReducedMotion } from '../lib/spring'
-import { useSwipe, snapBack } from '../lib/gesture'
+import { baseOf } from '../lib/deck'
 import { useCardData } from '../lib/useCardData'
 import CardDetailContent from './CardDetailContent'
 import ImageLoader from './ImageLoader'
@@ -15,7 +15,7 @@ export default function CardModal({ cardId, onClose }: CardModalProps) {
   const [closing, setClosing] = useState(false)
   const [zoomedImg, setZoomedImg] = useState<string | null>(null)
   const contentRef = useRef<HTMLDivElement>(null)
-  const modalRef = useRef<HTMLDivElement>(null)
+  const touchStart = useRef<{ x: number; y: number } | null>(null)
 
   const cards = useAppStore((state) => state.cards)
   const setSelectedCard = useAppStore((state) => state.setSelectedCard)
@@ -28,7 +28,8 @@ export default function CardModal({ cardId, onClose }: CardModalProps) {
   const showImages = loadExternalImages && (!isSlowConnection || slowConnectionOverride)
   const reducedMotion = prefersReducedMotion()
 
-  const currentIndex = cards.findIndex((c) => c.id === cardId)
+  // The grid lists base ids; an alt art (OP01-001_p1) still sits at its base card's place
+  const currentIndex = cards.findIndex((c) => c.id === baseOf(cardId))
   const hasPrev = currentIndex > 0
   const hasNext = currentIndex >= 0 && currentIndex < cards.length - 1
 
@@ -40,35 +41,25 @@ export default function CardModal({ cardId, onClose }: CardModalProps) {
     if (hasNext) setSelectedCard(cards[currentIndex + 1])
   }, [hasNext, currentIndex, cards, setSelectedCard])
 
-  // Swipe gesture for prev/next navigation
-  const swipeOffsetRef = useRef(0)
-  const { handlers: swipeHandlers } = useSwipe({
-    threshold: 80,
-    maxDistance: 200,
-    direction: 'x',
-    onSwipe: (_velocity, _distance, direction) => {
-      if (direction === 'left' && hasNext) goNext()
-      else if (direction === 'right' && hasPrev) goPrev()
-      else if (modalRef.current) snapBack(modalRef.current, 'x', 250)
-      swipeOffsetRef.current = 0
+  // Swipe for prev/next: touch only (a mouse drag is text selection), and mostly sideways (not a scroll)
+  const swipeHandlers = {
+    onTouchStart: (e: React.TouchEvent) => { touchStart.current = { x: e.touches[0].clientX, y: e.touches[0].clientY } },
+    onTouchEnd: (e: React.TouchEvent) => {
+      const start = touchStart.current
+      touchStart.current = null
+      if (!start) return
+      const dx = e.changedTouches[0].clientX - start.x
+      const dy = e.changedTouches[0].clientY - start.y
+      if (Math.abs(dx) < 80 || Math.abs(dx) <= Math.abs(dy)) return
+      if (dx < 0) goNext()
+      else goPrev()
     },
-    onDrag: (offsetX) => {
-      swipeOffsetRef.current = offsetX
-    },
-    onRelease: () => {
-      if (modalRef.current && Math.abs(swipeOffsetRef.current) > 0) {
-        snapBack(modalRef.current, 'x', 250)
-      }
-      swipeOffsetRef.current = 0
-    },
-    resistance: 0.5,
-  })
+  }
 
   const { card, cardPacks, cardVariants, bestImageUrl, loading } = useCardData(cardId, preferredLanguage, imageLanguage)
 
   useEffect(() => {
     if (contentRef.current) contentRef.current.scrollTop = 0
-    swipeOffsetRef.current = 0
   }, [cardId])
 
   const handleClose = useCallback(() => {
@@ -154,10 +145,7 @@ export default function CardModal({ cardId, onClose }: CardModalProps) {
         )}
 
         <div
-          ref={(el) => {
-            contentRef.current = el
-            modalRef.current = el
-          }}
+          ref={contentRef}
           className="relative w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-2xl bg-white dark:bg-[#1a1d2e] shadow-2xl"
           style={{
             animation: closing

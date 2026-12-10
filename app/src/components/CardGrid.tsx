@@ -3,7 +3,6 @@ import { useAppStore } from '../store'
 import CardCard from './CardCard'
 import SkeletonCard from './SkeletonCard'
 import { prefersReducedMotion } from '../lib/spring'
-import { useSwipe } from '../lib/gesture'
 import { getNextArt } from '../lib/art'
 import type { Card } from '../types'
 
@@ -29,65 +28,6 @@ function InfiniteScrollSentinel({ onIntersect, enabled }: { onIntersect: () => v
   }, [enabled, onIntersect])
 
   return <div ref={sentinelRef} className="h-4" aria-hidden="true" />
-}
-
-/** Pull-to-refresh indicator with anchor icon */
-function PullToRefresh({ onRefresh }: { onRefresh: () => void }) {
-  const [pullDistance, setPullDistance] = useState(0)
-  const [refreshing, setRefreshing] = useState(false)
-  const { handlers, ref } = useSwipe({
-    threshold: 80,
-    maxDistance: 120,
-    direction: 'y',
-    onSwipe: (_velocity, _distance, direction) => {
-      if (direction === 'down' && pullDistance >= 80) {
-        setRefreshing(true)
-        onRefresh()
-        setTimeout(() => setRefreshing(false), 1000)
-      }
-    },
-    onDrag: (_offsetX, offsetY) => {
-      if (offsetY > 0) setPullDistance(Math.min(offsetY, 120))
-    },
-    onRelease: () => {
-      if (pullDistance < 80) setPullDistance(0)
-    },
-    resistance: 0.3,
-  })
-
-  const rotation = Math.min(pullDistance * 2, 360)
-  const opacity = Math.min(pullDistance / 80, 1)
-
-  return (
-    <div
-      ref={ref as React.RefObject<HTMLDivElement>}
-      {...handlers}
-      className="sm:hidden fixed top-0 left-0 right-0 z-20 flex justify-center pointer-events-none"
-      style={{ transform: `translateY(${Math.max(pullDistance - 60, 0)}px)` }}
-    >
-      <div
-        className="flex items-center justify-center w-10 h-10 rounded-full bg-white dark:bg-[#1a1d2e] shadow-lg border border-slate-200 dark:border-[#2e303a]"
-        style={{ opacity }}
-      >
-        {refreshing ? (
-          <svg className="w-5 h-5 text-[#3b82f6] animate-spin" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-          </svg>
-        ) : (
-          <svg
-            className="w-5 h-5 text-slate-500 dark:text-[#94a3b8]"
-            style={{ transform: `rotate(${rotation}deg)` }}
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-            strokeWidth={2}
-          >
-            <path strokeLinecap="round" strokeLinejoin="round" d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm-1-13h2v6h-2zm0 8h2v2h-2z" />
-          </svg>
-        )}
-      </div>
-    </div>
-  )
 }
 
 /** Individual card tile wrapper — handles View Transition + spring animation */
@@ -198,7 +138,6 @@ export default function CardGrid() {
 
   return (
     <div className="px-4 sm:px-6 py-6">
-      <PullToRefresh onRefresh={() => useAppStore.getState().init()} />
 
       <div className="flex items-center justify-between mb-3">
         <span className={`text-sm text-slate-600 dark:text-[#94a3b8] transition-all ${countPulse && !reducedMotion ? 'scale-110' : 'scale-100'}`} style={{ transition: 'transform 150ms var(--ease-out-quart)' }}>
