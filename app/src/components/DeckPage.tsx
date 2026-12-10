@@ -200,8 +200,9 @@ export default function DeckPage() {
 
   if (shot) {
     const shown = entries.filter((e) => cards[e.id])
-    // 8px padding each side, 6px gap, 18px card-number line: grow cards until the whole deck just fits the screen
-    const { cols, size } = fitGrid(shown.length, viewport.w - 16, viewport.h - 16, 6, 18)
+    const withPrice = showPrices && !!prices
+    // 8px padding each side, 6px gap, 18px per text line (number, price): grow cards until the whole deck just fits the screen
+    const { cols, size } = fitGrid(shown.length, viewport.w - 16, viewport.h - 16, 6, withPrice ? 34 : 18)
     return (
     <div className="fixed inset-0 z-50 overflow-y-auto p-2 flex bg-slate-50 dark:bg-[#0f1117]" onClick={() => setShot(false)}>
       <div className="m-auto grid gap-1.5" style={{ gridTemplateColumns: `repeat(${cols}, ${size}px)` }}>
@@ -211,6 +212,11 @@ export default function DeckPage() {
               {tile(e, cards[e.id]!)}
             </div>
             <div className="mt-0.5 h-4 text-center font-mono text-xs leading-4 truncate text-slate-600 dark:text-[#94a3b8]">{baseOf(e.id)}</div>
+            {withPrice && (
+              <div className="h-4 text-center text-xs leading-4 truncate tabular-nums text-slate-600 dark:text-[#94a3b8]">
+                {priceOf(e) === undefined ? '—' : yen.format(priceOf(e)!)}
+              </div>
+            )}
           </div>
         ))}
       </div>
