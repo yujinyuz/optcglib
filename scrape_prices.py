@@ -70,9 +70,14 @@ def merge(data: dict, scraped: list[dict], today: str) -> dict:
 
 
 def fetch(slug: str) -> str:
-    req = urllib.request.Request(SET_URL.format(slug), headers={"User-Agent": UA})
+    url = SET_URL.format(slug)
+    print(f"[{slug}] GET {url}")
+    start = time.monotonic()
+    req = urllib.request.Request(url, headers={"User-Agent": UA})
     with urllib.request.urlopen(req, timeout=30) as r:
-        return r.read().decode("utf-8")
+        body = r.read()
+        print(f"[{slug}] HTTP {r.status}, {len(body) / 1024:.0f} KB in {time.monotonic() - start:.1f}s")
+        return body.decode("utf-8")
 
 
 def main():
@@ -81,18 +86,24 @@ def main():
     ap.add_argument("--db", default=str(ROOT / "optcg.db"))
     ap.add_argument("--out", default=str(DEFAULT_OUT))
     args = ap.parse_args()
+    sys.stdout.reconfigure(line_buffering=True)  # stream progress when piped (CI, tail)
 
     slugs = args.sets or set_slugs(args.db)
-    scraped = []
-    for i, slug in enumerate(slugs):
-        if i:
+    print(f"Scraping {len(slugs)} sets, {DELAY_SECONDS}s apart: {' '.join(slugs)}")
+    scraped, failed = [], []
+    for i, slug in enumerate(slugs, 1):
+        if i > 1:
             time.sleep(DELAY_SECONDS)
+        print(f"({i}/{len(slugs)})", end=" ")
         try:
-            found = parse_set_page(fetch(slug))
+            html = fetch(slug)
+            found = parse_set_page(html)
         except Exception as e:
-            print(f"{slug}: failed ({e})", file=sys.stderr)
+            print(f"[{slug}] FAILED: {e}", file=sys.stderr)
+            failed.append(slug)
             continue
-        print(f"{slug}: {len(found)} cards")
+        skipped = html.count('class="card-product') - len(found)
+        print(f"[{slug}] parsed {len(found)} cards" + (f" (skipped {skipped} without a card number/price)" if skipped else ""))
         scraped += found
 
     # Nothing parsed means the site or its markup changed: keep the old history untouched
@@ -101,9 +112,23 @@ def main():
 
     out = Path(args.out)
     data = json.loads(out.read_text()) if out.exists() else {}
+    before = {e["cid"]: e["h"][-1][1] for entries in data.get("cards", {}).values() for e in entries if e["h"]}
     merge(data, scraped, date.today().isoformat())
+
+    new = [s for s in scraped if s["cid"] not in before]
+    changed = [s for s in scraped if s["cid"] in before and before[s["cid"]] != s["price"]]
+    for s in changed:
+        old = before[s["cid"]]
+        arrow = "▲" if s["price"] > old else "▼"
+        print(f"  {arrow} {s['base_id']} {s['rarity']} {s['name']}: ¥{old:,} -> ¥{s['price']:,} ({(s['price'] - old) / old:+.0%})")
+
     out.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
-    print(f"Wrote {len(scraped)} prices to {out}")
+    print(
+        f"Wrote {out} ({out.stat().st_size / 1024:.0f} KB): {len(scraped)} prices from {len(slugs) - len(failed)}/{len(slugs)} sets, "
+        f"{len(new)} new, {len(changed)} changed, {len(scraped) - len(new) - len(changed)} unchanged"
+    )
+    if failed:
+        print(f"Failed sets: {' '.join(failed)}", file=sys.stderr)
 
 
 if __name__ == "__main__":
