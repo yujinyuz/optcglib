@@ -56,7 +56,6 @@ export default function CardDetail() {
         showImages={showImages}
         search={search}
         preferredLanguage={preferredLanguage}
-        onMainImageClick={(url) => window.open(url, '_blank')}
         variant="page"
       />
     </div>

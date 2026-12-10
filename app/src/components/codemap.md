@@ -49,10 +49,11 @@ Pure presentational component shared by both `CardDetail` (page mode) and `CardM
 - Category → Name → Type display order
 - Bottom banner (ID, rarity, block)
 - `PriceLinks` component
-- Image variants grid (English/Japanese groups) — when `onAltImageClick` is provided (modal mode), renders inline images; clicking one makes it the main image (ring marks it); otherwise renders external links
+- Image variants grid (English/Japanese groups) — with images on, clicking one makes it the main image (ring marks it, view scrolls to it); with images off, external links
+- Main image click opens a full-screen zoom (portal to `document.body`; Escape closes only the zoom). Same on the page (`/c/:id`) and in the modal
 - Packs list ("Found in")
 
-**Variants**: `variant="modal"` adjusts padding and enables `onAltImageClick` to pick the main image.
+**Variants**: `variant="modal"` adjusts padding.
 
 ### CardModal (`CardModal.tsx`)
 Full-screen modal overlay for browsing card details. Triggered by `setSelectedCard` in the store.
@@ -60,8 +61,7 @@ Full-screen modal overlay for browsing card details. Triggered by `setSelectedCa
 - **Keyboard**: Escape to close, ArrowLeft/ArrowRight for prev/next navigation (nested: Escape first closes zoom before dismissing modal).
 - **Swipe**: touch-only, mostly-sideways swipe of 80px+ moves to the previous/next grid card. Alt-art cards are found by base id.
 - **Prev/Next**: Arrow buttons positioned on sides, visible when adjacent cards exist in the current result list.
-- **Image pick**: Click a gallery image to show it as the main image (per card; resets on prev/next) and scroll to top.
-- **Image zoom**: Click the main image sets `zoomedImg` URL; renders full-screen black overlay with `cursor-zoom-out`. Escape or click to dismiss.
+- **Image pick / zoom**: handled inside `CardDetailContent` (pick resets on prev/next; zoom is a full-screen overlay, Escape or click to dismiss).
 - **Scroll**: `scrollTop` reset on card change. Body scroll lock with `paddingRight` accounting for scrollbar width.
 - Delegates content rendering to `CardDetailContent` with `variant="modal"`.
 

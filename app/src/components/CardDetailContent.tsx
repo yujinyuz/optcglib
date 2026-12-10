@@ -1,8 +1,11 @@
+import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { Card } from '../types'
 import { COLOR_HEX, RARITY_SHORT, RARITY_FULL, CATEGORY_COLORS } from '../types'
 import { decodeHtmlEntities, escapeHtml, renderCardText, highlightSearchText, getAttributeIcon, getAttributeColor, getTextColorForBg, costCircleBg, getExternalImageUrl, groupImagesByLanguage } from '../utils'
 import ImageLoader from './ImageLoader'
 import PriceLinks from './PriceLinks'
+import { prefersReducedMotion } from '../lib/spring'
 
 interface CardDetailContentProps {
   card: Card
@@ -12,8 +15,6 @@ interface CardDetailContentProps {
   showImages: boolean
   search: string
   preferredLanguage: string
-  onMainImageClick?: (url: string) => void
-  onAltImageClick?: (url: string) => void
   variant?: 'page' | 'modal'
 }
 
@@ -100,12 +101,34 @@ export default function CardDetailContent({
   cardPacks,
   showImages,
   search,
-  onMainImageClick,
-  onAltImageClick,
   variant = 'page',
 }: CardDetailContentProps) {
+  // Art picked from the gallery; tied to the card so moving to another card drops it
+  const [picked, setPicked] = useState<{ cardId: string; url: string } | null>(null)
+  const mainUrl = picked?.cardId === card.id ? picked.url : bestImageUrl
+  const mainImageRef = useRef<HTMLDivElement>(null)
+  const [zoomed, setZoomed] = useState<string | null>(null)
+
+  const pick = (url: string) => {
+    setPicked({ cardId: card.id, url })
+    // The gallery sits below; bring the main image into view (works in the modal and on the page)
+    mainImageRef.current?.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
+  }
+
+  // Escape closes the zoom only; capture on window runs before the modal's own Escape (close) handler
+  useEffect(() => {
+    if (!zoomed) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      e.stopPropagation()
+      setZoomed(null)
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [zoomed])
+
   const isModal = variant === 'modal'
-  const hasCounter = (!showImages || !bestImageUrl) && card.counter !== null
+  const hasCounter = (!showImages || !mainUrl) && card.counter !== null
   const px = isModal ? (hasCounter ? 'pl-6 pr-3 sm:pl-7 sm:pr-4' : 'px-3 sm:px-4') : (hasCounter ? 'pl-6 pr-4' : 'px-4')
   const p = isModal ? 'p-3 sm:p-4' : 'p-4'
 
@@ -124,7 +147,7 @@ export default function CardDetailContent({
       {/* Card profile */}
       <div className="relative rounded-2xl overflow-hidden bg-white dark:bg-[#1a1d2e] shadow-xl shadow-black/10 dark:shadow-black/30">
         {/* Vertical counter strip — left edge */}
-        {(!showImages || !bestImageUrl) && card.counter !== null && (
+        {(!showImages || !mainUrl) && card.counter !== null && (
           <div className="absolute left-0 top-1/2 -translate-y-1/2 z-10 flex items-center justify-center bg-slate-900 dark:bg-black w-4 py-3 rounded-r shadow-md">
             <span
               className="text-[10px] font-bold text-white tracking-wider leading-tight"
@@ -136,7 +159,7 @@ export default function CardDetailContent({
         )}
 
         {/* Top strip: Cost | Power | Attribute */}
-        {(!showImages || !bestImageUrl) && (
+        {(!showImages || !mainUrl) && (
           <div
             className={`flex items-center justify-between ${px} pt-4 pb-2`}
             style={{ background: card.colors.length > 1 ? `linear-gradient(to right, ${card.colors.map(c => COLOR_HEX[c] || '#64748b').map(h => `${h}18`).join(', ')})` : `${primaryColor}18` }}
@@ -176,8 +199,8 @@ export default function CardDetailContent({
         )}
 
         {/* Card image */}
-        {showImages && bestImageUrl ? (
-          <div className="flex items-center justify-center py-2">
+        {showImages && mainUrl ? (
+          <div ref={mainImageRef} className="flex items-center justify-center py-2">
             <div className="relative w-full max-w-xs aspect-[5/7] rounded-lg overflow-hidden bg-slate-100 dark:bg-[#1a1d2e] shadow-md">
               <div className="absolute inset-0 flex items-center justify-center">
                 <img
@@ -187,18 +210,18 @@ export default function CardDetailContent({
                 />
               </div>
               <ImageLoader
-                key={bestImageUrl}
-                src={getExternalImageUrl(bestImageUrl)}
+                key={mainUrl}
+                src={getExternalImageUrl(mainUrl)}
                 alt={card.name}
                 className="absolute inset-0 w-full h-full object-contain cursor-zoom-in"
-                onClick={() => onMainImageClick?.(getExternalImageUrl(bestImageUrl))}
+                onClick={() => setZoomed(getExternalImageUrl(mainUrl))}
               />
             </div>
           </div>
-        ) : bestImageUrl && (
+        ) : mainUrl && (
           <div className="flex items-center justify-center py-4">
             <a
-              href={bestImageUrl}
+              href={mainUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-center justify-center w-14 h-14 rounded-full bg-white dark:bg-[#1a1d2e] text-slate-400 dark:text-[#64748b] hover:text-[#3b82f6] shadow-md hover:scale-110 transition-all"
@@ -257,7 +280,7 @@ export default function CardDetailContent({
           )}
 
           {/* Attributes — text labels below types (no-image mode) */}
-          {(!showImages || !bestImageUrl) && card.attributes.length > 0 && (
+          {(!showImages || !mainUrl) && card.attributes.length > 0 && (
             <div className="mt-0.5 text-sm text-center truncate">
               {card.attributes.map((attr, i) => (
                 <span key={attr} style={{ color: getAttributeColor(attr) }}>
@@ -302,7 +325,7 @@ export default function CardDetailContent({
           <h3 className="text-[11px] text-slate-500 dark:text-[#64748b] uppercase tracking-wider font-semibold mb-2">
             Card Images
           </h3>
-          <CardImageGallery variants={cardVariants} selectedImgUrl={bestImageUrl} onAltImageClick={onAltImageClick} />
+          <CardImageGallery variants={cardVariants} selectedImgUrl={mainUrl} {...(showImages ? { onAltImageClick: pick } : {})} />
         </div>
       )}
 
@@ -324,6 +347,17 @@ export default function CardDetailContent({
             ))}
           </div>
         </div>
+      )}
+
+      {/* Full-screen zoom of the main image. Portal: inside the modal, its transform would trap a fixed overlay */}
+      {zoomed && createPortal(
+        <div
+          className="fixed inset-0 z-[60] bg-black/90 flex items-center justify-center cursor-zoom-out"
+          onClick={(e) => { e.stopPropagation(); setZoomed(null) }}
+        >
+          <ImageLoader src={zoomed} alt="Full view" className="max-w-[90vw] max-h-[90dvh] object-contain" />
+        </div>,
+        document.body,
       )}
     </>
   )
