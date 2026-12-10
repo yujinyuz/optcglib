@@ -7,12 +7,13 @@ export default function CardDetail() {
   const { id } = useParams<{ id: string }>()
   const search = useAppStore((state) => state.filters.search)
   const preferredLanguage = useAppStore((state) => state.preferredLanguage)
+  const imageLanguage = useAppStore((state) => state.imageLanguage)
   const loadExternalImages = useAppStore((state) => state.loadExternalImages)
   const isSlowConnection = useAppStore((state) => state.isSlowConnection)
   const slowConnectionOverride = useAppStore((state) => state.slowConnectionOverride)
   const showImages = loadExternalImages && (!isSlowConnection || slowConnectionOverride)
 
-  const { card, cardPacks, cardVariants, bestImageUrl, loading, error } = useCardData(id, preferredLanguage)
+  const { card, cardPacks, cardVariants, bestImageUrl, loading, error } = useCardData(id, preferredLanguage, imageLanguage)
 
   if (loading) {
     return (

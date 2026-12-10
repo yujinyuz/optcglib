@@ -23,6 +23,7 @@ export default function DeckPage() {
     () => parseDeckList(params.get('list') ?? localStorage.getItem(STORAGE_KEY) ?? '').entries,
   )
   const preferredLanguage = useAppStore((state) => state.preferredLanguage)
+  const imageLanguage = useAppStore((state) => state.imageLanguage)
   const showImages = useAppStore((s) => s.loadExternalImages && (!s.isSlowConnection || s.slowConnectionOverride))
   const [cards, setCards] = useState<Record<string, Card | null>>({})
   const [query, setQuery] = useState('')
@@ -48,10 +49,11 @@ export default function DeckPage() {
     setParams(text ? { list: text } : {}, { replace: true })
   }, [text, setParams])
 
-  // Language picks the image, so refetch everything when it changes
-  const [cardsLanguage, setCardsLanguage] = useState(preferredLanguage)
-  if (cardsLanguage !== preferredLanguage) {
-    setCardsLanguage(preferredLanguage)
+  // Languages pick the text and image, so refetch everything when either changes
+  const languages = `${preferredLanguage}/${imageLanguage}`
+  const [cardsLanguages, setCardsLanguages] = useState(languages)
+  if (cardsLanguages !== languages) {
+    setCardsLanguages(languages)
     setCards({})
   }
 
@@ -60,20 +62,20 @@ export default function DeckPage() {
     const ids = entries.map((e) => e.id).filter((id) => !(id in cards))
     if (!ids.length) return
     let cancelled = false
-    Promise.all(ids.map((id) => getCardById(id, preferredLanguage).then((c) => [id, c] as const)))
+    Promise.all(ids.map((id) => getCardById(id, preferredLanguage, imageLanguage).then((c) => [id, c] as const)))
       .then((pairs) => { if (!cancelled) setCards((prev) => ({ ...prev, ...Object.fromEntries(pairs) })) })
     return () => { cancelled = true }
-  }, [entries, cards, preferredLanguage])
+  }, [entries, cards, preferredLanguage, imageLanguage])
 
   useEffect(() => {
     if (!query.trim()) return
     let cancelled = false
     const timer = setTimeout(() => {
-      queryCards({ search: query, hideVariants: true, limit: 20, offset: 0, preferredLanguage })
+      queryCards({ search: query, hideVariants: true, limit: 20, offset: 0, preferredLanguage, imageLanguage })
         .then((r) => { if (!cancelled) setResults(r.cards) })
     }, 200)
     return () => { cancelled = true; clearTimeout(timer) }
-  }, [query, preferredLanguage])
+  }, [query, preferredLanguage, imageLanguage])
 
   // Tap outside the search box/results to close the dropdown (phones have no Escape key)
   useEffect(() => {
@@ -117,7 +119,7 @@ export default function DeckPage() {
   }
 
   const switchArt = async (entry: DeckEntry) => {
-    const next = await getNextArt(cards[entry.id]!, preferredLanguage)
+    const next = await getNextArt(cards[entry.id]!, preferredLanguage, imageLanguage)
     if (!next) return
     const id = next.id.toUpperCase()
     setCards((prev) => ({ ...prev, [id]: next }))
@@ -129,7 +131,7 @@ export default function DeckPage() {
   const anyBase = withAlts.some((e) => e.id === baseOf(e.id))
   const toggleAlts = async () => {
     const swaps = await Promise.all(withAlts.filter((e) => (e.id === baseOf(e.id)) === anyBase).map(async (e) =>
-      [e.id, anyBase ? await getNextArt(cards[e.id]!, preferredLanguage) : await getCardById(baseOf(e.id), preferredLanguage)] as const))
+      [e.id, anyBase ? await getNextArt(cards[e.id]!, preferredLanguage, imageLanguage) : await getCardById(baseOf(e.id), preferredLanguage, imageLanguage)] as const))
     const next = new Map(swaps.flatMap(([from, card]) => (card ? [[from, card] as const] : [])))
     setCards((prev) => ({ ...prev, ...Object.fromEntries([...next.values()].map((c) => [c.id.toUpperCase(), c])) }))
     setEntries((prev) => prev.map((e) => (next.has(e.id) ? { ...e, id: next.get(e.id)!.id.toUpperCase() } : e)))

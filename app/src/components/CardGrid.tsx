@@ -105,7 +105,7 @@ function CardTile({ card, index }: {
   useEffect(() => {
     if (!preferAltArt || !card.has_parallel || alt) return
     let live = true
-    getNextArt(card, useAppStore.getState().preferredLanguage).then((next) => { if (live) setAlt(next) })
+    getNextArt(card, useAppStore.getState().preferredLanguage, useAppStore.getState().imageLanguage).then((next) => { if (live) setAlt(next) })
     return () => { live = false }
   }, [card, preferAltArt, alt])
 
@@ -122,7 +122,7 @@ function CardTile({ card, index }: {
 
   const switchArt = async (e: React.MouseEvent) => {
     e.stopPropagation() // don't open the modal
-    const next = await getNextArt(shown, useAppStore.getState().preferredLanguage)
+    const next = await getNextArt(shown, useAppStore.getState().preferredLanguage, useAppStore.getState().imageLanguage)
     if (next) setPicked(next)
   }
 

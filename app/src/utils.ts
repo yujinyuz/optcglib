@@ -130,12 +130,12 @@ export function highlightSearchText(text: string, query: string): string {
 
 /**
  * Get language priority mapping for image selection.
- * When preferredLanguage is 'japanese', both japanese and english-asia have equal priority.
+ * When preferredLanguage is 'japanese': japanese, then english-asia, then english.
  * Otherwise english is preferred, then english-asia, then japanese.
  */
 export function getLanguagePriority(preferredLanguage: string): Record<string, number> {
   return preferredLanguage === 'japanese'
-    ? { japanese: 0, 'english-asia': 0, english: 1 }
+    ? { japanese: 0, 'english-asia': 1, english: 2 }
     : { english: 0, 'english-asia': 1, japanese: 2 }
 }
 

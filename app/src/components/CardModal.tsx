@@ -21,6 +21,7 @@ export default function CardModal({ cardId, onClose }: CardModalProps) {
   const setSelectedCard = useAppStore((state) => state.setSelectedCard)
   const search = useAppStore((state) => state.filters.search)
   const preferredLanguage = useAppStore((state) => state.preferredLanguage)
+  const imageLanguage = useAppStore((state) => state.imageLanguage)
   const loadExternalImages = useAppStore((state) => state.loadExternalImages)
   const isSlowConnection = useAppStore((state) => state.isSlowConnection)
   const slowConnectionOverride = useAppStore((state) => state.slowConnectionOverride)
@@ -63,7 +64,7 @@ export default function CardModal({ cardId, onClose }: CardModalProps) {
     resistance: 0.5,
   })
 
-  const { card, cardPacks, cardVariants, bestImageUrl, loading } = useCardData(cardId, preferredLanguage)
+  const { card, cardPacks, cardVariants, bestImageUrl, loading } = useCardData(cardId, preferredLanguage, imageLanguage)
 
   useEffect(() => {
     if (contentRef.current) contentRef.current.scrollTop = 0

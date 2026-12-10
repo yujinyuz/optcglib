@@ -6,7 +6,7 @@ import { getLanguagePriority } from '../utils'
 type CardVariant = { card: Card; images: { language: string; imgUrl: string | null }[]; packs: { title: string; language: string }[] }
 
 /** Card + packs + variants for the detail page and the modal. */
-export function useCardData(id: string | undefined, preferredLanguage: 'english' | 'japanese') {
+export function useCardData(id: string | undefined, preferredLanguage: 'english' | 'japanese', imageLanguage = preferredLanguage) {
   const [card, setCard] = useState<Card | null>(null)
   const [cardPacks, setCardPacks] = useState<{ packId: string; label: string; rawTitle: string }[]>([])
   const [cardVariants, setCardVariants] = useState<CardVariant[]>([])
@@ -45,7 +45,7 @@ export function useCardData(id: string | undefined, preferredLanguage: 'english'
   }, [id, preferredLanguage])
 
   // This variant's own art first, else the best art of any variant
-  const priority = getLanguagePriority(preferredLanguage)
+  const priority = getLanguagePriority(imageLanguage)
   const best = (images: CardVariant['images']) =>
     images
       .filter((img): img is { language: string; imgUrl: string } => !!img.imgUrl)

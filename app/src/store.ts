@@ -96,6 +96,7 @@ function buildQueryParams(
   limit: number,
   offset: number,
   preferredLanguage: PreferredLanguage,
+  imageLanguage: PreferredLanguage,
 ): QueryCardsFilters {
   return {
     search: filters.search || undefined,
@@ -114,6 +115,7 @@ function buildQueryParams(
     blockMin: filters.blockMin,
     blockMax: filters.blockMax,
     preferredLanguage,
+    imageLanguage,
     hideVariants: true,
     limit,
     offset,
@@ -161,6 +163,8 @@ interface AppState {
   setSelectedCardWithTransition: (card: Card) => void;
   toggleTheme: () => void;
   setPreferredLanguage: (lang: PreferredLanguage) => void;
+  imageLanguage: PreferredLanguage;
+  setImageLanguage: (lang: PreferredLanguage) => void;
   setLoadExternalImages: (enabled: boolean) => void;
   setPreferAltArt: (enabled: boolean) => void;
   setSlowConnection: (slow: boolean) => void;
@@ -189,6 +193,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   selectedCard: null,
   theme: getInitialTheme(),
   preferredLanguage: getInitialLanguage(),
+  // Card art follows the text language until set on its own
+  imageLanguage: (['english', 'japanese'] as const).find((l) => l === localStorage.getItem('optcg-image-language')) ?? getInitialLanguage(),
   loadExternalImages: localStorage.getItem('optcg-external-images') !== 'false',
   preferAltArt: localStorage.getItem('optcg-prefer-alt-art') === 'true',
   isOnline: navigator.onLine,
@@ -260,7 +266,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   loadMore: async () => {
-    const { offset, limit, totalCards, cards, filters, searching, preferredLanguage } = get();
+    const { offset, limit, totalCards, cards, filters, searching, preferredLanguage, imageLanguage } = get();
     if (searching || cards.length >= totalCards) return;
 
     const newOffset = offset + limit;
@@ -268,7 +274,7 @@ export const useAppStore = create<AppState>((set, get) => ({
 
     try {
       const { cards: moreCards, total } = await queryCards(
-        buildQueryParams(filters, limit, newOffset, preferredLanguage)
+        buildQueryParams(filters, limit, newOffset, preferredLanguage, imageLanguage)
       );
       set({
         cards: [...cards, ...moreCards],
@@ -302,6 +308,12 @@ export const useAppStore = create<AppState>((set, get) => ({
   setPreferredLanguage: (lang) => {
     localStorage.setItem('optcg-language', lang);
     set({ preferredLanguage: lang });
+    get().search();
+  },
+
+  setImageLanguage: (lang) => {
+    localStorage.setItem('optcg-image-language', lang);
+    set({ imageLanguage: lang });
     get().search();
   },
 
@@ -347,11 +359,11 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   // Always a fresh first page; loadMore handles paging. searching:true blocks loadMore meanwhile.
   search: async () => {
-    const { filters, limit, preferredLanguage } = get();
+    const { filters, limit, preferredLanguage, imageLanguage } = get();
     set({ offset: 0, hasMore: false, searching: true, searchLoading: true, lastSearchWasAppend: false });
     try {
       const { cards, total } = await queryCards(
-        buildQueryParams(filters, limit, 0, preferredLanguage)
+        buildQueryParams(filters, limit, 0, preferredLanguage, imageLanguage)
       );
       set({
         cards,

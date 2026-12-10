@@ -58,10 +58,10 @@ const DISMISS_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000 // 7 days
 
 // ── Extracted SettingsMenu sub-components ─────────────────────────
 
-function LanguageToggle({ value, onChange }: { value: 'english' | 'japanese'; onChange: (lang: 'english' | 'japanese') => void }) {
+function LanguageToggle({ label, value, onChange, sub }: { label: string; value: 'english' | 'japanese'; onChange: (lang: 'english' | 'japanese') => void; sub?: boolean }) {
   return (
-    <div className="flex items-center justify-between px-3 py-3">
-      <span className="text-sm text-slate-700 dark:text-[#cbd5e1]">Language</span>
+    <div className={`flex items-center justify-between ${sub ? 'pl-6 pr-3 pb-3' : 'px-3 py-3'}`}>
+      <span className={sub ? 'text-xs text-slate-500 dark:text-[#94a3b8]' : 'text-sm text-slate-700 dark:text-[#cbd5e1]'}>{label}</span>
       <div className="flex rounded-lg border border-slate-200 dark:border-[#2e303a] overflow-hidden">
         <button
           onClick={() => onChange('english')}
@@ -238,6 +238,8 @@ function SettingsMenu({ deferredPrompt, onInstall, installSuccess }: {
   const toggleTheme = useAppStore((state) => state.toggleTheme)
   const preferredLanguage = useAppStore((state) => state.preferredLanguage)
   const setPreferredLanguage = useAppStore((state) => state.setPreferredLanguage)
+  const imageLanguage = useAppStore((state) => state.imageLanguage)
+  const setImageLanguage = useAppStore((state) => state.setImageLanguage)
   const reducedMotion = prefersReducedMotion()
 
   const isIOS = isIOSDevice()
@@ -295,7 +297,7 @@ function SettingsMenu({ deferredPrompt, onInstall, installSuccess }: {
             : { animation: `menuInSpring ${reducedMotion ? 100 : 180}ms var(--ease-spring-tight) forwards` }
           }
         >
-          <LanguageToggle value={preferredLanguage} onChange={setPreferredLanguage} />
+          <LanguageToggle label="Language" value={preferredLanguage} onChange={setPreferredLanguage} />
           <ThemeToggle value={theme} onChange={toggleTheme} />
           <div className="border-t border-slate-100 dark:border-[#2e303a] my-1" />
           <ExternalImagesToggle
@@ -307,6 +309,7 @@ function SettingsMenu({ deferredPrompt, onInstall, installSuccess }: {
             isSlowConnection={isSlowConnection}
             slowConnectionOverride={slowConnectionOverride}
           />
+          {loadExternalImages && <LanguageToggle sub label="Card art" value={imageLanguage} onChange={setImageLanguage} />}
           {loadExternalImages && <div className="flex items-center justify-between pl-6 pr-3 pb-3">
             <span className="text-xs text-slate-500 dark:text-[#94a3b8]">Show Parallel by default</span>
             <button

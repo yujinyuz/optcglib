@@ -65,8 +65,8 @@ export async function queryBlocks(): Promise<number[]> {
   return result;
 }
 
-export async function getCardById(id: string, preferredLanguage?: 'english' | 'japanese'): Promise<Card | null> {
-  const result = await sendRequest<Card | null>('getCardById', { id, preferredLanguage });
+export async function getCardById(id: string, preferredLanguage?: 'english' | 'japanese', imageLanguage?: 'english' | 'japanese'): Promise<Card | null> {
+  const result = await sendRequest<Card | null>('getCardById', { id, preferredLanguage, imageLanguage });
   return result;
 }
 
@@ -85,12 +85,12 @@ export async function getStats(): Promise<{ totalCards: number }> {
   return result;
 }
 
-export async function queryImageUrlsBySets(sets: string[]): Promise<string[]> {
-  const result = await sendRequest<string[]>('queryImageUrlsBySets', { sets });
+export async function queryImageUrlsBySets(sets: string[], imageLanguage?: 'english' | 'japanese'): Promise<string[]> {
+  const result = await sendRequest<string[]>('queryImageUrlsBySets', { sets, imageLanguage });
   return result;
 }
 
-export async function queryAllSetImageUrls(): Promise<Record<string, string[]>> {
-  const result = await sendRequest<Record<string, string[]>>('queryAllSetImageUrls');
+export async function queryAllSetImageUrls(imageLanguage?: 'english' | 'japanese'): Promise<Record<string, string[]>> {
+  const result = await sendRequest<Record<string, string[]>>('queryAllSetImageUrls', { imageLanguage });
   return result;
 }
