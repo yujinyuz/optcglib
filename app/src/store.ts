@@ -139,6 +139,7 @@ interface AppState {
   theme: Theme;
   preferredLanguage: PreferredLanguage;
   loadExternalImages: boolean;
+  preferAltArt: boolean;
   isOnline: boolean;
   isSlowConnection: boolean;
   slowConnectionOverride: boolean;
@@ -161,6 +162,7 @@ interface AppState {
   toggleTheme: () => void;
   setPreferredLanguage: (lang: PreferredLanguage) => void;
   setLoadExternalImages: (enabled: boolean) => void;
+  setPreferAltArt: (enabled: boolean) => void;
   setSlowConnection: (slow: boolean) => void;
   setSlowConnectionOverride: (override: boolean) => void;
   dismissSlowToast: () => void;
@@ -188,6 +190,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   theme: getInitialTheme(),
   preferredLanguage: getInitialLanguage(),
   loadExternalImages: localStorage.getItem('optcg-external-images') !== 'false',
+  preferAltArt: localStorage.getItem('optcg-prefer-alt-art') === 'true',
   isOnline: navigator.onLine,
   isSlowConnection: false,
   slowConnectionOverride: false,
@@ -305,6 +308,11 @@ export const useAppStore = create<AppState>((set, get) => ({
   setLoadExternalImages: (enabled) => {
     localStorage.setItem('optcg-external-images', String(enabled));
     set({ loadExternalImages: enabled });
+  },
+
+  setPreferAltArt: (enabled) => {
+    localStorage.setItem('optcg-prefer-alt-art', String(enabled));
+    set({ preferAltArt: enabled });
   },
 
   setSlowConnection: (slow) => {

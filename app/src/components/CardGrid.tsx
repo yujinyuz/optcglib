@@ -97,7 +97,17 @@ function CardTile({ card, index }: {
 }) {
   const tileRef = useRef<HTMLDivElement>(null)
   const useSpring = !prefersReducedMotion()
-  const [shown, setShown] = useState(card)
+  const [picked, setPicked] = useState<Card | null>(null)
+  const [alt, setAlt] = useState<Card | null>(null)
+  const preferAltArt = useAppStore((state) => state.preferAltArt)
+  const shown = picked ?? (preferAltArt && alt ? alt : card)
+
+  useEffect(() => {
+    if (!preferAltArt || !card.has_parallel || alt) return
+    let live = true
+    getNextArt(card, useAppStore.getState().preferredLanguage).then((next) => { if (live) setAlt(next) })
+    return () => { live = false }
+  }, [card, preferAltArt, alt])
 
   const handleClick = useCallback(() => {
     const el = tileRef.current?.querySelector('[role="button"]') as HTMLElement | null
@@ -113,7 +123,7 @@ function CardTile({ card, index }: {
   const switchArt = async (e: React.MouseEvent) => {
     e.stopPropagation() // don't open the modal
     const next = await getNextArt(shown, useAppStore.getState().preferredLanguage)
-    if (next) setShown(next)
+    if (next) setPicked(next)
   }
 
   return (

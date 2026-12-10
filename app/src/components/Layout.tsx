@@ -229,6 +229,8 @@ function SettingsMenu({ deferredPrompt, onInstall, installSuccess }: {
   const menuRef = useRef<HTMLDivElement>(null)
   const loadExternalImages = useAppStore((state) => state.loadExternalImages)
   const setLoadExternalImages = useAppStore((state) => state.setLoadExternalImages)
+  const preferAltArt = useAppStore((state) => state.preferAltArt)
+  const setPreferAltArt = useAppStore((state) => state.setPreferAltArt)
   const isSlowConnection = useAppStore((state) => state.isSlowConnection)
   const slowConnectionOverride = useAppStore((state) => state.slowConnectionOverride)
   const setSlowConnectionOverride = useAppStore((state) => state.setSlowConnectionOverride)
@@ -305,6 +307,17 @@ function SettingsMenu({ deferredPrompt, onInstall, installSuccess }: {
             isSlowConnection={isSlowConnection}
             slowConnectionOverride={slowConnectionOverride}
           />
+          {loadExternalImages && <div className="flex items-center justify-between pl-6 pr-3 pb-3">
+            <span className="text-xs text-slate-500 dark:text-[#94a3b8]">Alt art by default</span>
+            <button
+              onClick={() => setPreferAltArt(!preferAltArt)}
+              aria-pressed={preferAltArt}
+              aria-label="Alt art by default"
+              className={`relative w-11 h-6 rounded-full transition-all ${preferAltArt ? 'bg-[#3b82f6]' : 'bg-slate-200 dark:bg-[#3a3d4a]'}`}
+            >
+              <span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform ${preferAltArt ? 'translate-x-5' : 'translate-x-0'}`} />
+            </button>
+          </div>}
 
           <div className="border-t border-slate-100 dark:border-[#2e303a] my-1" />
           {!isStandalone && installSuccess && (
