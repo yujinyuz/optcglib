@@ -1,0 +1,45 @@
+name: Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, feat/capacitor-mobile]
+    paths: ['app/**', 'optcg.db', '.github/workflows/android.yml']
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v7.0.1
+
+      - name: Set up Node
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: '24'
+
+      # Same JDK as Android Studio's bundled one, which built this locally
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      # app/public/optcg.db is untracked; copy it in like netlify.toml does
+      - name: Build web assets and sync into Android project
+        working-directory: app
+        run: |
+          cp ../optcg.db public/optcg.db
+          npm ci
+          npm run build:native
+
+      # shortcut: unsigned debug APK for sideloading; the Play Store needs a signed release build (keystore in secrets)
+      - name: Build debug APK
+        working-directory: app/android
+        run: ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v5
+        with:
+          name: optcg-lib-debug-apk
+          path: app/android/app/build/outputs/apk/debug/app-debug.apk

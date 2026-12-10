@@ -31,7 +31,7 @@ const gitCommitDate = (() => {
   }
 })()
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   define: {
     __BUILD_TIME__: JSON.stringify(new Date().toISOString()),
     __GIT_COMMIT__: JSON.stringify(gitCommit),
@@ -49,6 +49,8 @@ export default defineConfig({
       },
     },
     VitePWA({
+      // native shells bundle every asset; a SW would only serve stale code after store updates
+      disable: mode === 'native',
       registerType: 'prompt',
       includeAssets: ['favicon.ico', 'favicon-16x16.png', 'favicon-32x32.png', 'apple-touch-icon.png', 'android-chrome-192x192.png', 'android-chrome-512x512.png', 'icons.svg', 'prices.json'],
       manifest: {
@@ -94,4 +96,4 @@ export default defineConfig({
   optimizeDeps: {
     include: ['sql.js'],
   },
-})
+}))
