@@ -1,18 +1,8 @@
-import { useEffect, useState } from 'react'
+import { usePrices, yen } from '../lib/prices'
 
 interface PriceLinksProps {
   baseId: string
 }
-
-interface PriceEntry { cid: string; rarity: string; name: string; h: [string, number][] }
-interface PriceData { updated: string; cards: Record<string, PriceEntry[]> }
-
-// Fetched once and shared by every card detail; failures just hide the price rows
-const pricesPromise: Promise<PriceData | null> = fetch('/prices.json')
-  .then((r) => (r.ok ? r.json() : null))
-  .catch(() => null)
-
-const yen = new Intl.NumberFormat('ja-JP', { style: 'currency', currency: 'JPY' })
 
 function Sparkline({ points }: { points: number[] }) {
   if (points.length < 2) return null
@@ -40,8 +30,7 @@ function Change({ value }: { value: number }) {
 }
 
 function PriceRows({ baseId }: { baseId: string }) {
-  const [data, setData] = useState<PriceData | null>(null)
-  useEffect(() => { pricesPromise.then(setData) }, [])
+  const data = usePrices()
   const entries = data?.cards[baseId]
   if (!entries?.length) return null
 

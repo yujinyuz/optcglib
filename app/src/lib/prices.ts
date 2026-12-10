@@ -1,0 +1,30 @@
+import { useEffect, useState } from 'react'
+
+export interface PriceEntry { cid: string; rarity: string; name: string; h: [string, number][] }
+export interface PriceData { updated: string; cards: Record<string, PriceEntry[]> }
+
+// Fetched once and shared by every view; failures just hide prices
+const pricesPromise: Promise<PriceData | null> = fetch('/prices.json')
+  .then((r) => (r.ok ? r.json() : null))
+  .catch(() => null)
+
+export function usePrices() {
+  const [data, setData] = useState<PriceData | null>(null)
+  useEffect(() => { pricesPromise.then(setData) }, [])
+  return data
+}
+
+export const yen = new Intl.NumberFormat('ja-JP', { style: 'currency', currency: 'JPY' })
+
+/**
+ * Cheapest current Yuyu-tei price for a card id. Alt-art ids (OP01-120_P1) use the
+ * parallel ("P-…") printings; base ids use the regular ones. Falls back to any printing.
+ */
+export function cheapestPrice(data: PriceData | null, id: string): number | undefined {
+  const [baseId, variant] = id.toUpperCase().split('_')
+  const entries = data?.cards[baseId] ?? []
+  const matching = entries.filter((e) => e.rarity.startsWith('P-') === Boolean(variant))
+  // shortcut: picks the cheapest parallel, can't tell _P1 from _P2; map by Yuyu-tei name if that matters
+  const latest = (matching.length ? matching : entries).map((e) => e.h[e.h.length - 1][1])
+  return latest.length ? Math.min(...latest) : undefined
+}

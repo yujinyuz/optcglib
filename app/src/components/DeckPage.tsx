@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { getCardById, queryCards } from '../db'
 import { getNextArt } from '../lib/art'
 import { useAppStore } from '../store'
+import { cheapestPrice, usePrices, yen } from '../lib/prices'
 import { baseOf, exportDeckList, formatDeckList, parseDeckList, type DeckEntry } from '../lib/deck'
 import type { Card } from '../types'
 import { getExternalImageUrl } from '../utils'
@@ -10,6 +11,7 @@ import CardCard from './CardCard'
 
 const STORAGE_KEY = 'optcg-deck'
 const VIEW_KEY = 'optcg-deck-view'
+const PRICES_KEY = 'optcg-deck-prices'
 
 const button = 'px-3 py-1.5 text-sm font-medium rounded-lg border border-slate-200 dark:border-[#2e303a] hover:bg-slate-100 dark:hover:bg-[#1a1d2e] disabled:opacity-40'
 const stepButton = 'w-8 h-8 rounded-lg text-lg leading-none font-bold bg-slate-100 dark:bg-[#25283a] hover:bg-slate-200 dark:hover:bg-[#2e303a] active:scale-95'
@@ -30,8 +32,14 @@ export default function DeckPage() {
   const [message, setMessage] = useState('')
   const [view, setView] = useState(() => localStorage.getItem(VIEW_KEY) === 'grid' ? 'grid' : 'compact')
 
+  const [showPrices, setShowPrices] = useState(() => localStorage.getItem(PRICES_KEY) === '1')
+  const prices = usePrices()
+
   const text = formatDeckList(entries)
   const total = entries.reduce((sum, e) => sum + e.count, 0)
+  const priceOf = (e: DeckEntry) => cheapestPrice(prices, e.id)
+  const deckPrice = entries.reduce((sum, e) => sum + (priceOf(e) ?? 0) * e.count, 0)
+  const unpriced = entries.filter((e) => priceOf(e) === undefined).reduce((sum, e) => sum + e.count, 0)
   const missing = entries.filter((e) => cards[e.id] === null).map((e) => e.id)
 
   // Keep the URL shareable and remember the last deck on this device
@@ -130,6 +138,20 @@ export default function DeckPage() {
     </>
   )
 
+  const priceLabel = (e: DeckEntry) => {
+    const price = priceOf(e)
+    return showPrices && (
+      <div className="text-center text-xs tabular-nums text-slate-600 dark:text-[#94a3b8]">
+        {price === undefined ? 'No price' : <>{yen.format(price)}{e.count > 1 && <span className="text-slate-400 dark:text-[#64748b]"> ×{e.count}</span>}</>}
+      </div>
+    )
+  }
+
+  const togglePrices = () => {
+    setShowPrices(!showPrices)
+    localStorage.setItem(PRICES_KEY, showPrices ? '0' : '1')
+  }
+
   const countOf = (id: string) => entries.find((e) => baseOf(e.id) === baseOf(id.toUpperCase()))?.count ?? 0
 
   return (
@@ -142,6 +164,16 @@ export default function DeckPage() {
         <span className="text-sm text-slate-600 dark:text-[#94a3b8]">
           <span className="font-medium text-slate-900 dark:text-white">{total}</span> cards
         </span>
+        <button className={button} aria-pressed={showPrices} disabled={!prices} onClick={togglePrices}>
+          {showPrices ? 'Hide prices' : 'Show prices'}
+        </button>
+        {showPrices && prices && entries.length > 0 && (
+          <span className="text-sm text-slate-600 dark:text-[#94a3b8]" title={`Cheapest Yuyu-Tei printing of each card (parallel price for alt arts), as of ${prices.updated}`}>
+            <span className="font-medium text-slate-900 dark:text-white tabular-nums">{yen.format(deckPrice)}</span> total
+            {unpriced > 0 && <span className="text-amber-700 dark:text-amber-300"> ({unpriced} without price)</span>}
+            <span className="text-xs text-slate-400 dark:text-[#64748b]"> · Yuyu-Tei, {prices.updated}</span>
+          </span>
+        )}
         <span className="ml-auto inline-flex rounded-lg border border-slate-200 dark:border-[#2e303a] overflow-hidden text-sm" role="group" aria-label="View">
           {(['grid', 'compact'] as const).map((v) => (
             <button
@@ -203,6 +235,7 @@ export default function DeckPage() {
             <div key={e.id} className="flex flex-col gap-1.5">
               <CardCard card={cards[e.id]!} />
               <div className="flex items-center justify-center gap-3">{controls(e, cards[e.id]!)}</div>
+              {priceLabel(e)}
             </div>
           ))}
         </div>
@@ -228,6 +261,7 @@ export default function DeckPage() {
                   <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded-full bg-slate-900/85 text-white text-xs font-bold">×{e.count}</span>
                 </button>
                 <div className="flex items-center justify-center gap-1">{controls(e, card, true)}</div>
+                {priceLabel(e)}
               </div>
             )
           })}
