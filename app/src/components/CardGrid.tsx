@@ -4,6 +4,7 @@ import CardCard from './CardCard'
 import SkeletonCard from './SkeletonCard'
 import { prefersReducedMotion } from '../lib/spring'
 import { useSwipe } from '../lib/gesture'
+import { getNextArt } from '../lib/art'
 import type { Card } from '../types'
 
 /** Infinite scroll sentinel — triggers loadMore when scrolled into view */
@@ -96,30 +97,49 @@ function CardTile({ card, index }: {
 }) {
   const tileRef = useRef<HTMLDivElement>(null)
   const useSpring = !prefersReducedMotion()
+  const [shown, setShown] = useState(card)
 
   const handleClick = useCallback(() => {
     const el = tileRef.current?.querySelector('[role="button"]') as HTMLElement | null
     if (el && 'startViewTransition' in document) {
       el.style.viewTransitionName = 'optcg-card-morph'
-      useAppStore.getState().setSelectedCard(card)
+      useAppStore.getState().setSelectedCard(shown)
       setTimeout(() => { el.style.viewTransitionName = '' }, 500)
     } else {
-      useAppStore.getState().setSelectedCard(card)
+      useAppStore.getState().setSelectedCard(shown)
     }
-  }, [card])
+  }, [shown])
+
+  const switchArt = async (e: React.MouseEvent) => {
+    e.stopPropagation() // don't open the modal
+    const next = await getNextArt(shown, useAppStore.getState().preferredLanguage)
+    if (next) setShown(next)
+  }
 
   return (
     <div
       ref={tileRef}
+      className="relative"
       style={useSpring
         ? { animation: `cardInSpring 200ms var(--ease-spring-default) ${Math.min(index * 16, 250)}ms both` }
         : undefined}
       onClick={handleClick}
     >
       <CardCard
-        card={card}
+        card={shown}
         disableClick
       />
+      {card.has_parallel && (
+        <button
+          type="button"
+          onClick={switchArt}
+          className="absolute top-3 right-1.5 z-20 w-8 h-8 rounded-full bg-slate-900/75 text-white text-sm font-bold shadow hover:bg-slate-900 active:scale-95"
+          aria-label={`Switch art for ${card.name}`}
+          title="Switch art"
+        >
+          ⇄
+        </button>
+      )}
     </div>
   )
 }

@@ -265,13 +265,17 @@ function getStats(db: Database): { totalCards: number } {
 function getCardById(db: Database, id: string, preferredLanguage?: 'english' | 'japanese'): unknown | null {
   const translationJoin = preferredLanguage === 'japanese' ? ` LEFT JOIN ${JP_TRANSLATION_JOIN}` : '';
   const result = db.exec(
-    `SELECT ${buildCardColumns(preferredLanguage)}
+    `SELECT ${buildCardColumns(preferredLanguage)}, ${GRID_IMAGE_COALESCE} as img_url,
+       EXISTS(SELECT 1 FROM cards cv WHERE cv.base_id = c.base_id AND INSTR(cv.id, '_p') > 0) as has_parallel
      FROM cards c${translationJoin}
-     WHERE UPPER(c.id) = UPPER(?)`,
+     LEFT JOIN card_images ci ON c.id = ci.card_id AND ci.img_full_url != ''
+     WHERE UPPER(c.id) = UPPER(?)
+     GROUP BY c.id`,
     [id]
   );
-  if (!result[0]?.values[0]) return null;
-  return rowToCard(result[0].values[0]);
+  const row = result[0]?.values[0];
+  if (!row) return null;
+  return { ...rowToCard(row), img_url: row[14] || null, has_parallel: !!row[15] };
 }
 
 function getCardPacks(db: Database, cardId: string): unknown[] {

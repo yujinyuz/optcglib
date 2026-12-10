@@ -83,7 +83,7 @@ db.ts: queryCards(filters)
 | 12    | `attributes_json`  | JSON array string |
 | 13    | `types_json`       | JSON array string |
 | 14    | `img_url`          | string (queryCards only) |
-| 15    | `has_parallel`     | boolean (queryCards only) |
+| 15    | `has_parallel`     | boolean (queryCards, getCardById) |
 
 `buildCardColumns()` adjusts the first four text fields (name, effect, trigger_text, types_json) to use `COALESCE(t.col, c.col)` when `preferredLanguage === 'japanese'`.
 
