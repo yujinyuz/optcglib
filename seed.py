@@ -336,6 +336,7 @@ def seed_cards(
             base_cards[base_id] = card
 
     # Insert every card as its own row (only for primary or gap-fill)
+    inserted: set[str] = set()
     for card in all_cards:
         card_id = card["id"]
         base_id = card_id.split("_")[0] if "_" in card_id else card_id
@@ -387,6 +388,7 @@ def seed_cards(
                 json.dumps([decode_html(t) for t in canonical.get("types", [])]),
             ),
         )
+        inserted.add(card_id)
         if cursor.rowcount > 0:
             new_base_cards += 1
 
@@ -415,8 +417,8 @@ def seed_cards(
             (card_id, language, card.get("img_url", ""), card.get("img_full_url", "")),
         )
 
-        # Junction tables: for primary language or english-asia gap-fillers
-        if is_primary or language == "english-asia":
+        # Junction tables: for every card this pass put in `cards` (incl. Japanese-only promos)
+        if card_id in inserted:
             for color in card.get("colors", []):
                 conn.execute(
                     "INSERT OR IGNORE INTO card_colors (card_id, color) VALUES (?, ?)",

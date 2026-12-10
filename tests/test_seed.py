@@ -131,5 +131,34 @@ class SeedPackSortOrderTests(unittest.TestCase):
         self.assertEqual(rows, {"english:OP-17": 0, "english-asia:OP-17": 0, "english:OP-16": 2})
 
 
+class SeedJunctionTests(unittest.TestCase):
+    def test_japanese_only_card_gets_colors_and_shared_card_keeps_english_types(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        (root / "order.txt").write_text("")
+        seed.PACK_SORT_FILE = root / "order.txt"
+        seed.VENDOR = root / "vendor"
+        cards = {
+            "english": [{"id": "OP01-001", "pack_id": "p1", "name": "Zoro", "colors": ["Red"], "attributes": ["Slash"], "types": ["Straw Hat Crew"]}],
+            "japanese": [
+                {"id": "OP01-001", "pack_id": "p1", "name": "ゾロ", "colors": ["Red"], "attributes": ["Slash"], "types": ["麦わらの一味"]},
+                {"id": "P-120", "pack_id": "p1", "name": "サンジ", "colors": ["Yellow"], "attributes": ["Strike"], "types": ["空島"]},
+            ],
+        }
+        for language, data in cards.items():
+            (seed.VENDOR / language / "data").mkdir(parents=True)
+            (seed.VENDOR / language / "packs.json").write_text(json.dumps({"p1": {"raw_title": ""}}))
+            (seed.VENDOR / language / "data" / "p1.json").write_text(json.dumps(data))
+        conn = seed.create_database(str(root / "t.db"))
+        self.addCleanup(conn.close)
+        for i, language in enumerate(cards):
+            existing = None if i == 0 else {r[0] for r in conn.execute("SELECT id FROM cards")}
+            seed.seed_cards(conn, language, seed.seed_packs(conn, language), {}, i == 0, existing)
+
+        self.assertEqual(conn.execute("SELECT color FROM card_colors WHERE card_id = 'P-120'").fetchall(), [("Yellow",)])
+        self.assertEqual(conn.execute("SELECT type FROM card_types WHERE card_id = 'OP01-001'").fetchall(), [("Straw Hat Crew",)])
+
+
 if __name__ == "__main__":
     unittest.main()
