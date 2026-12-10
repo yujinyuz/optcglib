@@ -3,9 +3,9 @@
 Seed an SQLite database for One Piece TCG from a local clone of Punk Records.
 
 English is the primary source (most complete card set).
-English-Asia fills gaps for cards not yet available in English (e.g. ST30).
-Cards from english-asia are stored as 'english' language and are overwritten
-when the English source becomes available.
+English-Asia fills gaps for cards not yet available in English (e.g. ST30)
+and adds <br> line breaks to existing effects. Japanese adds translations,
+images and pack memberships, and rows for Japanese-only cards.
 
 Usage:
     python seed.py [--languages english english-asia japanese] [--db optcg.db] [--clean]
@@ -385,7 +385,7 @@ def seed_cards(
                 block_number,
                 json.dumps(canonical.get("colors", [])),
                 json.dumps(canonical.get("attributes", [])),
-                json.dumps([decode_html(t) for t in canonical.get("types", [])]),
+                json.dumps([decode_html(t) for t in canonical.get("types", [])], ensure_ascii=False),
             ),
         )
         inserted.add(card_id)
@@ -448,7 +448,7 @@ def seed_cards(
                     decode_html(card.get("name", "")),
                     decode_html(card.get("effect") or ""),
                     decode_html(card.get("trigger") or ""),
-                    json.dumps([decode_html(t) for t in card.get("types", [])]),
+                    json.dumps([decode_html(t) for t in card.get("types", [])], ensure_ascii=False),
                 ),
             )
 
