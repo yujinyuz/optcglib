@@ -4,18 +4,15 @@ import { prefersReducedMotion } from '../lib/spring'
 import { getActiveFilterCount } from '../lib/filters'
 
 export default function FilterFAB({ sidebarOpen }: { sidebarOpen: boolean }) {
-  const [mounted, setMounted] = useState(false)
   const reducedMotion = prefersReducedMotion()
+  const [mounted, setMounted] = useState(reducedMotion) // no animation: show at once
   const filters = useAppStore((state) => state.filters)
   const count = getActiveFilterCount(filters)
   const btnRef = useRef<HTMLButtonElement>(null)
 
   // Animate in on mount
   useEffect(() => {
-    if (reducedMotion) {
-      setMounted(true)
-      return
-    }
+    if (reducedMotion) return
     // Small delay so the browser paints the hidden state first
     const raf = requestAnimationFrame(() => {
       setMounted(true)

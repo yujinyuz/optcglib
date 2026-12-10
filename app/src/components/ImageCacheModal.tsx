@@ -65,6 +65,17 @@ export default function ImageCacheModal({ isOpen, onClose }: ImageCacheModalProp
   const [progress, setProgress] = useState<{ total: number; done: number; failed: number } | null>(null)
   const [caching, setCaching] = useState(false)
   const [setStatus, setSetStatus] = useState<Record<string, { total: number; cached: number }>>({})
+
+  // Fresh state each time it opens (reset during render, not in an effect)
+  const [wasOpen, setWasOpen] = useState(isOpen)
+  if (isOpen !== wasOpen) {
+    setWasOpen(isOpen)
+    if (isOpen) {
+      setClosing(false)
+      setProgress(null)
+      setCaching(false)
+    }
+  }
   const abortRef = useRef(false)
 
   const handleClose = useCallback(() => {
@@ -108,12 +119,10 @@ export default function ImageCacheModal({ isOpen, onClose }: ImageCacheModalProp
   // Refresh cache info and set status on open
   useEffect(() => {
     if (!isOpen) return
-    setClosing(false)
-    setProgress(null)
-    setCaching(false)
     abortRef.current = false
     Promise.all([
       readCacheInfo().then(setCacheInfo),
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- sets state only after its awaits
       refreshSetStatus(),
     ])
   }, [isOpen, refreshSetStatus])

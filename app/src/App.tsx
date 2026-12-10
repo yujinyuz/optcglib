@@ -135,7 +135,8 @@ function App() {
   }, [offlineReady, setOfflineReady])
 
   useEffect(() => {
-    const conn = (navigator as any).connection
+    // Network Information API: Chromium only, not in TS's DOM types
+    const conn = (navigator as Navigator & { connection?: EventTarget & { effectiveType?: string; downlink: number } }).connection
     if (!conn) return
     const checkSlow = () => {
       const slow = conn.effectiveType === 'slow-2g' || conn.effectiveType === '2g' || conn.downlink < 0.5
