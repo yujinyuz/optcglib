@@ -14,7 +14,7 @@ Every SQLite query runs in a dedicated Web Worker (`workers/db.worker.ts`). `db.
 function sendRequest<T>(type: string, payload?: unknown): Promise<T>
 ```
 
-Exported operations: `initDB`, `queryCards`, `queryPacks`, `querySets`, `queryBlocks`, `getCardById`, `getCardPacks`, `getCardVariants`, `getStats`, `queryImageUrlsBySets`, `queryAllSetImageUrls`.
+Exported operations: `initDB`, `queryCards`, `querySets`, `queryBlocks`, `getCardById`, `getCardPacks`, `getCardVariants`, `getStats`, `queryImageUrlsBySets`, `queryAllSetImageUrls`.
 
 ### Zustand Store with URL-Synced Filters (`store.ts`)
 Single `useAppStore` hook manages all global state. Filters are serialized to/from `URLSearchParams`:
@@ -30,7 +30,7 @@ Single `useAppStore` hook manages all global state. Filters are serialized to/fr
 | Filters | `filters` (CardFilters shape), `searchInput` | URL params |
 | Metadata | `packs`, `sets`, `blocks` | loaded once at init |
 | UI state | `theme`, `preferredLanguage`, `loadExternalImages` | localStorage |
-| Connection | `isOnline`, `isSlowConnection`, `slowConnectionOverride`, `offlineReady` | derived from browser APIs + SW events |
+| Connection | `isSlowConnection`, `slowConnectionOverride`, `offlineReady` | derived from browser APIs + SW events |
 | Toasts | `showOfflineToast`, `showSlowToast` | auto-dismiss via timers in App.tsx |
 
 ### CSS Animation System (`index.css`)
@@ -64,7 +64,6 @@ main.tsx
             ├─ useRegisterSW()         ← vite-plugin-pwa service worker registration
             ├─ init():
             │    ├─ initDB()           ← db.ts → worker loads sql.js WASM + optcg.db
-            │    ├─ queryPacks()       ← metadata fetch
             │    ├─ querySets()
             │    ├─ queryBlocks()
             │    └─ search()           ← initial card load (offset=0, limit=50)
@@ -119,7 +118,7 @@ FilterBar/other components
 | `react-router-dom` | `App.tsx` | Routing (`BrowserRouter`, `Routes`, `Route`) |
 | `virtual:pwa-register/react` | `App.tsx` | SW update detection (`useRegisterSW`) |
 | `dompurify` | `utils.ts` | HTML sanitization of card text content |
-| `sql.js` (via sql-wasm.wasm) | `workers/db.worker.ts` | SQLite WASM engine |
+| `sql.js` (via sql-wasm-browser.wasm) | `workers/db.worker.ts` | SQLite WASM engine |
 
 ### File-by-file integration
 

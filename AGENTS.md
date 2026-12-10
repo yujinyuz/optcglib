@@ -28,7 +28,8 @@ See [`codemap.md`](codemap.md) for the full architectural atlas. Sub-maps exist 
   app/
     package.json      — npm scripts, dependencies
     src/
-      workers/db.worker.ts  — ALL SQLite queries run here (Web Worker)
+      workers/db.worker.ts  — Web Worker: loads the DB, routes messages
+      lib/queries.ts        — ALL SQL (QueryBuilder); pure functions, tested in Node
       db.ts                — async client wrapper; talks to worker
       store.ts             — Zustand store; search() is async; filters sync to URL
       types.ts             — Card, Pack, filters, constants
@@ -45,11 +46,11 @@ See [`codemap.md`](codemap.md) for the full architectural atlas. Sub-maps exist 
 |------|---------|-------|
 | Build | `cd app && npm run build` | `tsc -b && vite build`. Must run from `app/`. |
 | Dev server | `cd app && npm run dev` | Vite dev server |
-| Re-seed DB | `python3 seed.py --clean` | Creates `optcg.db` at root. English-Asia is primary source; English and Japanese contribute images/pack memberships for existing cards. |
+| Re-seed DB | `python3 seed.py --clean` | Creates `optcg.db` at root. English is the primary source; English-Asia fills gaps, Japanese adds translations and images. |
 | Copy DB to app | `cp optcg.db app/public/optcg.db` | Generates the browser DB after every re-seed; do not commit this copy. |
 | Update prices | `python3 scrape_prices.py [--sets op16]` | Scrapes Yuyu-tei set pages (3s apart) into `app/public/prices.json` (committed). A price point is appended only when it changed. Weekly in CI (`update-prices.yml`). |
 | Lint | `cd app && npm run lint` | ESLint only. |
-| Test | `cd app && npm test` / `python3 -m unittest discover tests` | `node --test` (no deps) for search parsing; unittest for `seed.py`. |
+| Test | `cd app && npm test` / `python3 -m unittest discover tests` | `node --test` (no deps): search parsing, deck, prices, and `tests/queries.test.ts` runs the real SQL against root `optcg.db`. unittest for `seed.py` and `scrape_prices.py`. |
 
 **Shortcut**: The user has an `rtk` alias that runs commands from the `app/` directory. Use `rtk npm run build` from root.
 
@@ -59,9 +60,10 @@ See [`codemap.md`](codemap.md) for the full architectural atlas. Sub-maps exist 
 
 ### Seeding (`seed.py`)
 
-- **Primary source**: `english-asia` (most complete card set). Inserts into `cards` + junction tables + FTS.
-- **Secondary sources**: `english`, `japanese`. Cards already in the primary table are **skipped**, but their pack memberships and image URLs are still recorded in `card_packs` and `card_images`.
-- Result: ~4,700 unique cards. ~13,000 pack memberships + image variants.
+- **Primary source**: `english` (first in `DEFAULT_LANGUAGES`). Every card gets a `cards` row + junction rows + images + pack memberships.
+- **`english-asia`**: adds cards English lacks (with junction rows, images, packs) and patches `<br>` line breaks into existing effects. Otherwise ignored.
+- **`japanese`**: stores `card_translations` (name, effect, trigger, types) for every card, plus Japanese images and pack memberships. Cards only Japanese has (e.g. P-120 promos) get their own `cards` row, with Japanese name and types.
+- Result: ~3,000 unique cards (~5,600 rows incl. alt arts), ~10,800 pack memberships and image rows.
 - Deduplication happens at **seed time**, not query time.
 
 ### Pack sort order (`pack_sort_order.txt`)
@@ -80,11 +82,11 @@ See [`codemap.md`](codemap.md) for the full architectural atlas. Sub-maps exist 
 - `cards_fts` — FTS4 virtual table for text search.
 - Junction tables (`card_colors`, `card_attributes`, `card_types`) use `(card_id, value)` PK — data is identical across languages.
 
-### Web Worker (`src/workers/db.worker.ts`)
+### Web Worker (`src/workers/db.worker.ts`) and queries (`src/lib/queries.ts`)
 
 **All SQLite operations run in a Web Worker.** `db.ts` is a thin async wrapper that sends messages via `postMessage`. Never import `sql.js` directly into a React component — always go through `db.ts`.
 
-The worker uses a **QueryBuilder** class for SQL construction. New queries should use the builder pattern:
+The SQL lives in `lib/queries.ts` (imported by the worker, and by tests) and uses a **QueryBuilder** class. New queries should use the builder pattern:
 
 ```ts
 const q = new QueryBuilder();
@@ -108,19 +110,21 @@ SELECT ... FROM cards c JOIN _search_ids _s ON c.id = _s.id
 
 **Never** put `MATCH` inside an `OR` with a regular table column — SQLite FTS virtual tables don't handle that correctly.
 
-Queries LEFT JOIN `card_images` filtered to `language = 'english-asia'` to provide a default display image per card.
+Each card's display image is picked from `card_images` in `IMAGE_LANGUAGE_ORDER` (`types.ts`) for the chosen image language. The UI's own picks (`getLanguagePriority`) read the same constant, so offline-cached images match.
+
+User text in `LIKE` patterns is escaped (`ESCAPE '\\'`), so `%` and `_` are literal.
 
 ### Japanese translations
 
-- `card_translations` table stores `name`, `effect`, `trigger_text` per language
-- Worker uses `COALESCE(t.name, c.name)` with LEFT JOIN when `preferredLanguage='japanese'`
-- FTS includes Japanese text with suffixed card_id (e.g., `"ST01-001:japanese"`)
-- Image priority: `langOrder` CASE + `imgSubquery` in `db.worker.ts`, `languagePriority` in `CardDetail`/`CardModal`
+- `card_translations` stores `name`, `effect`, `trigger_text`, `types_json` per base card and language (`types_json` is plain UTF-8, not `\u` escapes)
+- Queries use `COALESCE(t.name, c.name)` etc. with a LEFT JOIN when `preferredLanguage='japanese'`; scoped search (name/effect/trigger/type) does the same
+- FTS: each card's `search_text` also holds its translations' text, so unscoped search finds Japanese words
+- Image order: `IMAGE_LANGUAGE_ORDER` in `types.ts`
 
 ### PWA constraints
 
-- DB size: ~10.6MB
-- `vite-plugin-pwa` `maxFileSize` set to 12MB — keep DB under this
+- DB size: ~11.4MB
+- Workbox `maximumFileSizeToCacheInBytes` is 32MB — the DB must stay under it to be cached offline
 
 ## Filter state architecture
 
@@ -167,8 +171,8 @@ When upstream adds new packs (e.g. OP17), they are automatically added to `pack_
 
 ## Adding new features
 
-- **New DB queries** → add handler to `db.worker.ts` using `QueryBuilder` + `db.ts` client wrapper
-- **New filter fields** → add to `types.ts` `CardFilters`, update `queryCards()` in worker, update URL sync in `store.ts`, update `FilterBar.tsx`
+- **New DB queries** → function in `lib/queries.ts` (QueryBuilder), handler in `db.worker.ts`, wrapper in `db.ts`, a case in `tests/queries.test.ts`
+- **New filter fields** → add to `types.ts` `CardFilters`, update `queryCards()` in `lib/queries.ts`, update URL sync in `store.ts`, update `FilterBar.tsx`
 - **New components** → place in `src/components/`. Keep Tailwind v4 utility classes.
 - **Images** → Card tiles attempt to load `card.img_url` (English-Asia default) with `<img crossorigin="anonymous">`. On error, fall back to text layout. Detail page shows per-variant external links.
 

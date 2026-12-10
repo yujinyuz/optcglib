@@ -14,7 +14,7 @@ Configure and orchestrate the build pipeline, dev server, PWA service worker, Ty
 ### PWA with Workbox
 - **`vite-plugin-pwa`** configured with `registerType: 'autoUpdate'` — service worker auto-installs on update
 - **Precaching** via `workbox.globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,wasm,db}']`
-- **12MB limit** on cached assets (`maximumFileSizeToCacheInBytes`) to accommodate the `sql.js` WASM (~1.5MB) and `optcg.db` (~10.6MB)
+- **32MB limit** on cached assets (`maximumFileSizeToCacheInBytes`) to fit the `sql.js` WASM (~650KB) and `optcg.db` (~11.4MB)
 - **Runtime caching** for card images from `serveproxy.com` using `CacheFirst` strategy:
   - 5000-entry LRU cache, 180-day TTL
   - Dedicated `card-images` cache name

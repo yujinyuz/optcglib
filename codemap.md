@@ -17,7 +17,7 @@ The repo owns the **full data pipeline**: ingesting raw card JSON from punk-reco
 | `AGENTS.md` | Agent instructions — architecture, conventions, commands |
 | `PRODUCT.md` | Product context — users (players/collectors), principles (offline-first, speed over polish) |
 | `codemap.md` | This file — architectural overview |
-| `scrapers/` | (Scaffolding) Python price scraper — currently empty (only `__pycache__/`) |
+| `scrape_prices.py` | Yuyu-tei price scraper → `app/public/prices.json` (weekly CI) |
 | `vendor/` | `.gitignore`d — must clone `https://github.com/buhbbl/punk-records` here |
 | `app/` | Vite + React frontend — the browser application |
 
@@ -27,14 +27,13 @@ The repo owns the **full data pipeline**: ingesting raw card JSON from punk-reco
 
 The DB seed (`seed.py`) processes languages in order. The **first language** is the **primary source** for card data:
 
-1. **Primary** (default: `english-asia`) — inserts rows into `cards`, junction tables (`card_colors`, `card_attributes`, `card_types`), FTS index, and image/pack membership tables.
-2. **Secondary** (default: `english`, `japanese`) — cards already in the `cards` table are **skipped** for card data. But their **pack memberships** and **image URLs** are still recorded in `card_packs` / `card_images`. Non-primary languages also populate `card_translations`.
-
-Result: ~4,700 unique cards, ~13,000 pack memberships + image variants. Deduplication happens at **seed time**, not query time.
+1. **Primary**: `english` (first in `DEFAULT_LANGUAGES`). Every card gets a `cards` row + junction rows + images + pack memberships.
+- **`english-asia`**: adds cards English lacks (with junction rows, images, packs) and patches `<br>` line breaks into existing effects. Otherwise ignored.
+- **`japanese`**: stores `card_translations` (name, effect, trigger, types) for every card, plus Japanese images and pack memberships. Cards only Japanese has (e.g. P-120 promos) get their own `cards` row, with Japanese name and types.
+- Result: ~3,000 unique cards (~5,600 rows incl. alt arts), ~10,800 pack memberships and image rows.
+- Deduplication happens at **seed time**, not query time.
 
 **Block number resolution**: Japanese source provides block numbers (1-5). `build_block_number_map()` scans all languages to build a `base_id → block_number` map. If ANY variant of a card has a null block_number, the entire card is treated as Block X (null).
-
-**Japanese image derivation**: `fill_missing_japanese_images()` derives JP image URLs from English entries by swapping `en.onepiece-cardgame.com` → `www.onepiece-cardgame.com` for cards missing Japanese images.
 
 **English-asia effect patch**: When english-asia has `<br>` in effect/trigger text that english lacks, the primary entry is updated with the richer text.
 
@@ -47,11 +46,11 @@ Result: ~4,700 unique cards, ~13,000 pack memberships + image variants. Deduplic
 
 ### Pack sort order
 
-`PACK_SORT_ORDER` in `seed.py` is a manual priority list (newest first: ST-36, OP-16, ..., OP-01). Unlisted packs derive sort order from regex pattern matching on `(OP|ST|EB|PRB)-NN`. `compute_pack_sort_order()` maps labels to integers — lower = displayed first.
+`pack_sort_order.txt` is the priority list (newest first); `seed_packs()` prepends new OP/ST/EB/PRB labels it sees in english-asia or japanese. Unlisted packs derive sort order from regex pattern matching on `(OP|ST|EB|PRB)-NN`. `compute_pack_sort_order()` maps labels to integers — lower = displayed first.
 
 ### QueryBuilder pattern (app layer)
 
-The Web Worker (`app/src/workers/db.worker.ts`) uses a **QueryBuilder** class for dynamic SQL construction:
+All SQL lives in `app/src/lib/queries.ts` (used by the Web Worker and by `app/tests/queries.test.ts`) and uses a **QueryBuilder** class:
 
 ```ts
 const q = new QueryBuilder();
@@ -90,7 +89,7 @@ vendor/punk-records/  (git clone of buhbbl/punk-records)
     seed.py --clean
         │
         ▼
-    optcg.db  (~10.6 MB, SQLite WAL mode)
+    optcg.db  (~11.4 MB)
         │
         ▼  cp optcg.db app/public/optcg.db
         │
@@ -99,7 +98,8 @@ vendor/punk-records/  (git clone of buhbbl/punk-records)
       ├── public/optcg.db        → served as static asset
       ├── public/sql-wasm-browser.wasm  → sql.js binary (auto-copied)
       │
-      ├── src/workers/db.worker.ts  → Web Worker: loads DB via sql.js, handles queries
+      ├── src/workers/db.worker.ts  → Web Worker: loads DB via sql.js, routes messages
+      ├── src/lib/queries.ts        → all SQL (QueryBuilder)
       ├── src/db.ts                 → async client: postMessage to worker
       ├── src/store.ts              → Zustand: search() dispatches to db.ts, syncs URL
       ├── src/types.ts              → TypeScript types: Card, Pack, CardFilters
@@ -118,8 +118,7 @@ vendor/punk-records/  (git clone of buhbbl/punk-records)
    - `seed_packs()` — `INSERT OR REPLACE INTO packs`.
    - `seed_cards()` — two passes: (a) determine canonical card data per `base_id`, (b) insert into `cards` (primary only), (c) insert into `card_packs`, `card_images`, junction tables, FTS, and `card_translations`.
 4. `rebuild_fts_index()` — reconstructs full FTS index from cards + translations + types + colors.
-5. `fill_missing_japanese_images()` — derives JP image URLs from English entries where missing.
-6. `update_card_sort_orders()` — syncs `cards.sort_order` from the minimum pack sort order per card.
+5. `update_pack_sort_orders()` + `update_card_sort_orders()` — syncs `cards.sort_order` from the minimum pack sort order per card.
 
 ### App boot flow
 
@@ -140,21 +139,20 @@ vendor/punk-records/  (git clone of buhbbl/punk-records)
 
 ### App consumer
 
-- **`app/public/optcg.db`** — the DB copied to the public directory. Must stay under 12 MB (PWA `vite-plugin-pwa` `maxFileSize` limit).
+- **`app/public/optcg.db`** — the DB copied to the public directory. Must stay under 32 MB (workbox `maximumFileSizeToCacheInBytes`) to be cached offline.
 - Frontend never imports `sql.js` directly — always goes through `db.ts` → Web Worker.
-- New DB queries: add handler in `db.worker.ts` (QueryBuilder pattern), expose via `db.ts`.
-- New filter fields: update `types.ts` `CardFilters`, `db.worker.ts` `queryCards()`, `store.ts` URL sync, `FilterBar.tsx`.
+- New DB queries: function in `lib/queries.ts`, handler in `db.worker.ts`, wrapper in `db.ts`.
+- New filter fields: update `types.ts` `CardFilters`, `lib/queries.ts` `queryCards()`, `store.ts` URL sync, `FilterBar.tsx`.
 
 ### Deployment
 
 - **Netlify** (`netlify.toml`): build from `app/`, copies `optcg.db` from root before `npm ci && npm run build`. SPA redirects all routes to `index.html`.
-- **PWA constraint**: `vite-plugin-pwa` `maxFileSize=12MB`. Current DB ~10.6 MB.
+- **PWA constraint**: workbox caches files up to 32 MB. Current DB ~11.4 MB.
 
 ### Scrapers (price data)
 
-- `scrapers/` directory exists with `__pycache__/` but no source files currently tracked.
-- Scaffolding for Python price scraping (e.g., yuyutei for Japanese market prices).
-- Not wired into the main pipeline.
+- `scrape_prices.py` fetches Yuyu-tei set and promo pages (3s apart) and appends changed prices to `app/public/prices.json`.
+- Runs weekly in CI (`update-prices.yml`); the app reads `prices.json` for deck totals and the price panel.
 
 ## Schema Quick Reference
 
@@ -179,11 +177,10 @@ vendor/punk-records/  (git clone of buhbbl/punk-records)
 | `app/src/components/` | [`app/src/components/codemap.md`](app/src/components/codemap.md) | React components — grid, cards, filters, modals |
 | `app/src/lib/` | [`app/src/lib/codemap.md`](app/src/lib/codemap.md) | Shared libraries — filters, gestures, spring animations |
 | `app/src/workers/` | [`app/src/workers/codemap.md`](app/src/workers/codemap.md) | Web Worker — all SQLite queries, QueryBuilder, FTS search |
-| `scrapers/` | *(scaffolding — no codemap yet)* | Python price scrapers |
 
 ## Key Constraints
 
-- **DB size**: Keep under 12 MB (PWA limit).
+- **DB size**: Keep under 32 MB (workbox cache limit).
 - **No direct sql.js import in components**: All SQL runs in Web Worker.
 - **TypeScript strictness**: `noUnusedLocals` and `noUnusedParameters` enabled — build fails on dead code.
 - **Mobile**: iOS Safari inputs zoom on font-size < 16px — use `text-base` mobile, `text-sm` at `sm:` breakpoint. No `dvh` units (breaks DevTools). `min-h-screen` for scroll areas.

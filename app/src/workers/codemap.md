@@ -1,15 +1,15 @@
-# db.worker.ts — Web Worker Database Module
+# db.worker.ts + lib/queries.ts — Web Worker Database Module
 
 ## Responsibility
 
-All SQLite queries execute exclusively in this Web Worker. It owns a single `sql.js` WASM database instance and communicates with the main thread through `postMessage`. No React component ever imports `sql.js` directly — all access flows through this worker.
+All SQLite queries execute exclusively in this Web Worker. The SQL itself lives in `src/lib/queries.ts` (pure functions over a sql.js `Database`), so `app/tests/queries.test.ts` can run it in Node against the real DB. It owns a single `sql.js` WASM database instance and communicates with the main thread through `postMessage`. No React component ever imports `sql.js` directly — all access flows through this worker.
 
 ## Design Patterns
 
 ### Web Worker Isolation
 - **`db` variable** (`Database | null`) — initialized once via the `init` message, then reused for every query. Never accessed from the main thread.
 - **Singleton worker** — `db.ts` creates one worker instance via `new Worker(...)` and reuses it for all requests.
-- **Message dispatch** — a single `self.onmessage` handler routes by `type` string (`init`, `queryCards`, `queryPacks`, `querySets`, `queryBlocks`, `getCardById`, `getCardPacks`, `getCardVariants`, `getStats`, `queryImageUrlsBySets`, `queryAllSetImageUrls`).
+- **Message dispatch** — a single `self.onmessage` handler routes by `type` string (`init`, `queryCards`, `querySets`, `queryBlocks`, `getCardById`, `getCardPacks`, `getCardVariants`, `getStats`, `queryImageUrlsBySets`, `queryAllSetImageUrls`).
 
 ### QueryBuilder Pattern
 - **Fluent builder** — `new QueryBuilder().where(...).join(...).select(...)` — wraps CTE accumulation, join clauses, parameterized WHERE conditions, ORDER BY, and pagination.
@@ -19,12 +19,12 @@ All SQLite queries execute exclusively in this Web Worker. It owns a single `sql
 
 ### CTE Search
 - **Combined FTS + partial ID matching*** — the `_search_ids` CTE unions full-text search (`cards_fts` via `MATCH`) with `LIKE` on `id` and `base_id`. This avoids `MATCH` inside `OR` (which FTS virtual tables handle incorrectly).
-- **Scoped search** — when `searchScope` is provided (name, effect, trigger, type), falls back to `LIKE` queries against individual columns instead of FTS.
+- **Scoped search** — when `searchScope` is provided (name, effect, trigger, type), falls back to `LIKE` queries against individual columns instead of FTS. In Japanese mode it reads the translation columns too. User `%`/`_` are escaped.
 - **Cost parsing** — `parseCostFromSearch()` (in `src/lib/search.ts`, tested by `app/tests/search.test.ts`) extracts `\d+c`, `cost:N`, or `Ncost` patterns from query text and applies them as a `c.cost = ?` filter, stripping the cost token from the search string.
 
 ### Image Aggregation
-- **Inline subquery** — a `LEFT JOIN` against a grouped `card_images` subquery pivots the three language variants into columns (`img_en`, `img_ea`, `img_jp`). No separate `card_best_images` table.
-- **Fallback chain** — `COALESCE(ci.img_en, ci.img_ea, ci.img_jp) as img_url` produces one display image per card, preferring english → english-asia → japanese.
+- **One order** — `imageCoalesce(imageLanguage)` builds `COALESCE(MAX(CASE …))` from `IMAGE_LANGUAGE_ORDER` (`types.ts`); the UI's `getLanguagePriority` reads the same constant.
+- **Per page** — `queryCards` picks the image in a correlated subquery, so only the returned page is looked up and the count query skips images.
 
 ### Japanese Translation Support
 - **Translation join** — when `preferredLanguage === 'japanese'`, a `LEFT JOIN card_translations t ON c.base_id = t.card_id AND t.language = 'japanese'` is added.
@@ -103,7 +103,7 @@ Thin async wrapper that manages the worker lifecycle and pending request map:
 - Creates worker on first call via `new Worker(new URL('./workers/db.worker.ts', import.meta.url), { type: 'module' })`
 - Generates sequential request IDs
 - Maps each outgoing message ID to a `{ resolve, reject }` pair
-- Each exported function (`initDB`, `queryCards`, `queryPacks`, etc.) sends a typed request and returns `Promise<T>`
+- Each exported function (`initDB`, `queryCards`, `getCardById`, etc.) sends a typed request and returns `Promise<T>`
 
 ### Seeded by: `app/../seed.py`
 
@@ -130,7 +130,6 @@ All database operations are wrapped in a single `try/catch` inside `self.onmessa
 
 ## Performance Considerations
 
-- **DB loaded once** — `fetch('/optcg.db', { cache: 'no-store' })` on every `init` to avoid stale cache; the ~10.6 MB binary must load before any query succeeds.
+- **DB loaded once** — `fetch('/optcg.db')` on `init` (served from the service worker cache when installed); the ~11.4 MB binary must load before any query succeeds. A non-200 response or a non-SQLite body (e.g. the SPA's index.html) fails init with a readable error.
 - **Count before data** — every paginated query runs count + data sequentially (same QueryBuilder instance), not in parallel.
 - **Variant queries are expensive** — `getCardVariants` runs N+1 queries: one for the variant list, then per-variant image + pack lookups.
-- **Inline aggregation** — image pivoting via grouped subquery avoids a separate table and extra round trips.
