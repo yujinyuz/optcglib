@@ -4,7 +4,7 @@ import { getCardById, queryCards } from '../db'
 import { getNextArt } from '../lib/art'
 import { useAppStore } from '../store'
 import { cheapestPrice, usePrices, yen } from '../lib/prices'
-import { baseOf, exportDeckList, formatDeckList, parseDeckList, type DeckEntry } from '../lib/deck'
+import { baseOf, exportDeckList, fitGrid, formatDeckList, parseDeckList, type DeckEntry } from '../lib/deck'
 import type { Card } from '../types'
 import { getExternalImageUrl } from '../utils'
 import CardCard from './CardCard'
@@ -79,11 +79,18 @@ export default function DeckPage() {
   }, [resultsOpen])
 
   const [shot, setShot] = useState(false)
+  const [viewport, setViewport] = useState({ w: window.innerWidth, h: window.innerHeight })
   useEffect(() => {
     if (!shot) return
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setShot(false) }
+    const onResize = () => setViewport({ w: window.innerWidth, h: window.innerHeight })
+    onResize()
     document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
+    window.addEventListener('resize', onResize)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      window.removeEventListener('resize', onResize)
+    }
   }, [shot])
 
   const flash = (msg: string) => {
@@ -184,17 +191,22 @@ export default function DeckPage() {
     </>
   )
 
-  if (shot) return (
-    <div className="fixed inset-0 z-50 overflow-y-auto p-2 bg-slate-50 dark:bg-[#0f1117]" onClick={() => setShot(false)}>
-      <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10 gap-1.5">
-        {entries.map((e) => cards[e.id] && (
+  if (shot) {
+    const shown = entries.filter((e) => cards[e.id])
+    // 8px padding each side, 6px gap: grow cards until the whole deck just fits the screen
+    const { cols, size } = fitGrid(shown.length, viewport.w - 16, viewport.h - 16, 6)
+    return (
+    <div className="fixed inset-0 z-50 overflow-y-auto p-2 flex bg-slate-50 dark:bg-[#0f1117]" onClick={() => setShot(false)}>
+      <div className="m-auto grid gap-1.5" style={{ gridTemplateColumns: `repeat(${cols}, ${size}px)` }}>
+        {shown.map((e) => (
           <div key={e.id} className="relative aspect-[5/7] rounded-lg overflow-hidden bg-slate-100 dark:bg-[#1a1d2e]">
             {tile(e, cards[e.id]!)}
           </div>
         ))}
       </div>
     </div>
-  )
+    )
+  }
 
   const countOf = (id: string) => entries.find((e) => baseOf(e.id) === baseOf(id.toUpperCase()))?.count ?? 0
 
