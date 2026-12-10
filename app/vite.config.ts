@@ -5,9 +5,15 @@ import { VitePWA } from 'vite-plugin-pwa'
 import { execSync } from 'child_process'
 import { createHash } from 'crypto'
 import { readFileSync } from 'fs'
+import initSqlJs from 'sql.js'
 
-// Lets the app tell whether a new build ships a different DB (prompt) or only code (auto-update)
-const dbHash = createHash('md5').update(readFileSync('public/optcg.db')).digest('hex')
+// Fingerprint of the pack list: the app prompts only when a build adds/changes packs,
+// not on every nightly reseed (which rewrites the file even when only a promo or typo changed)
+const dbHash = await (async () => {
+  const db = new (await initSqlJs()).Database(readFileSync('public/optcg.db'))
+  const [res] = db.exec('SELECT id, language FROM packs ORDER BY id, language')
+  return createHash('md5').update(JSON.stringify(res?.values ?? [])).digest('hex')
+})()
 
 const gitCommit = (() => {
   try {
