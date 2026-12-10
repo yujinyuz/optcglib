@@ -25,7 +25,9 @@ jobs:
       - name: Scrape Yuyu-tei prices
         run: python3 scrape_prices.py
 
+      # Still commit what was scraped when some sets failed; the scrape step keeps the run red
       - name: Commit and push if changed
+        if: success() || failure()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"

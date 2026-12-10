@@ -137,7 +137,8 @@ def main():
         f"{len(new)} new, {len(changed)} changed, {len(scraped) - len(new) - len(changed)} unchanged"
     )
     if failed:
-        print(f"Failed sets: {' '.join(failed)}", file=sys.stderr)
+        # Prices from the sets that worked are already saved; fail so CI shows the stale ones
+        sys.exit(f"Failed sets (prices kept from last run): {' '.join(failed)}")
 
 
 if __name__ == "__main__":
