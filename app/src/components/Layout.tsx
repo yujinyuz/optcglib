@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
-import { Outlet, useNavigate } from 'react-router-dom'
+import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAppStore } from '../store'
 import FilterBar from './FilterBar'
 import FilterFAB from './FilterFAB'
@@ -657,6 +657,8 @@ function InstallBanner({ deferredPrompt, onInstall }: {
 
 export default function Layout() {
   const navigate = useNavigate()
+  // Deck page has its own search; the grid search/filters don't apply there
+  const isDeck = useLocation().pathname === '/deck'
   const filters = useAppStore((state) => state.filters)
   const resetFilters = useAppStore((state) => state.resetFilters)
   const setSelectedCard = useAppStore((state) => state.setSelectedCard)
@@ -884,8 +886,8 @@ export default function Layout() {
               </div>
             </div>
             <div className="flex items-center gap-0.5 min-w-0">
-              <TopSearchBar onFocusChange={setSearchFocused} />
-              <button
+              {!isDeck && <TopSearchBar onFocusChange={setSearchFocused} />}
+              {!isDeck && <button
                 type="button"
                 onClick={() => setSidebarOpen(true)}
                 className="hidden sm:flex p-3 text-slate-500 dark:text-[#94a3b8] hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#1a1d2e] rounded-lg active:scale-95 transition-all"
@@ -896,7 +898,7 @@ export default function Layout() {
                   <path strokeLinecap="round" strokeLinejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
                   <path strokeLinecap="round" strokeLinejoin="round" d="M7 7h.01M17 7h.01M12 7h.01" />
                 </svg>
-              </button>
+              </button>}
               <button
                 type="button"
                 onClick={() => navigate('/deck')}
@@ -914,7 +916,7 @@ export default function Layout() {
         </div>
 
         {/* Active filter chips */}
-        <ActiveFilterChips />
+        {!isDeck && <ActiveFilterChips />}
 
         {/* Scrollable content */}
         <main className="flex-1 min-w-0 overflow-y-auto">
@@ -922,7 +924,7 @@ export default function Layout() {
         </main>
 
         {/* Mobile filter FAB — replaces navbar filter button on small screens */}
-        <FilterFAB sidebarOpen={sidebarOpen} />
+        {!isDeck && <FilterFAB sidebarOpen={sidebarOpen} />}
       </div>
 
       {/* Android install banner — proactive prompt for mobile browsers */}
