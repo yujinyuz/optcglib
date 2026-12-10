@@ -38,12 +38,12 @@ export function exportDeckList(entries: DeckEntry[]): string {
   return formatDeckList(parseDeckList(entries.map((e) => `${e.count}x${baseOf(e.id)}`).join('\n')).entries)
 }
 
-/** Columns and card width (px) that fit `n` cards of ratio 5:7 into a w×h box, as large as possible. */
-export function fitGrid(n: number, w: number, h: number, gap: number): { cols: number; size: number } {
+/** Columns and card width (px) that fit `n` cards of ratio 5:7 into a w×h box, as large as possible. `label` is extra height per row under each card. */
+export function fitGrid(n: number, w: number, h: number, gap: number, label = 0): { cols: number; size: number } {
   let best = { cols: 1, size: 0 }
   for (let cols = 1; cols <= Math.max(n, 1); cols++) {
     const rows = Math.ceil(n / cols)
-    const size = Math.floor(Math.min((w - gap * (cols - 1)) / cols, ((h - gap * (rows - 1)) / rows) * 5 / 7))
+    const size = Math.floor(Math.min((w - gap * (cols - 1)) / cols, ((h - gap * (rows - 1)) / rows - label) * 5 / 7))
     if (size > best.size) best = { cols, size }
   }
   return best
