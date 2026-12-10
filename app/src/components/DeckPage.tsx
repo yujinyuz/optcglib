@@ -78,6 +78,14 @@ export default function DeckPage() {
     return () => document.removeEventListener('pointerdown', onDown)
   }, [resultsOpen])
 
+  const [shot, setShot] = useState(false)
+  useEffect(() => {
+    if (!shot) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setShot(false) }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [shot])
+
   const flash = (msg: string) => {
     setMessage(msg)
     setTimeout(() => setMessage(''), 2500)
@@ -163,6 +171,31 @@ export default function DeckPage() {
     localStorage.setItem(PRICES_KEY, showPrices ? '0' : '1')
   }
 
+  const tile = (e: DeckEntry, card: Card) => (
+    <>
+      {showImages && card.img_url ? (
+        <img src={getExternalImageUrl(card.img_url)} alt="" loading="lazy" className="w-full h-full object-cover" />
+      ) : (
+        <span className="p-1.5 text-xs text-left block">
+          <span className="font-mono text-slate-500 dark:text-[#64748b]">{card.id}</span><br />{card.name}
+        </span>
+      )}
+      <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded-full bg-slate-900/85 text-white text-xs font-bold">×{e.count}</span>
+    </>
+  )
+
+  if (shot) return (
+    <div className="fixed inset-0 z-50 overflow-y-auto p-2 bg-slate-50 dark:bg-[#0f1117]" onClick={() => setShot(false)}>
+      <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10 gap-1.5">
+        {entries.map((e) => cards[e.id] && (
+          <div key={e.id} className="relative aspect-[5/7] rounded-lg overflow-hidden bg-slate-100 dark:bg-[#1a1d2e]">
+            {tile(e, cards[e.id]!)}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+
   const countOf = (id: string) => entries.find((e) => baseOf(e.id) === baseOf(id.toUpperCase()))?.count ?? 0
 
   return (
@@ -202,6 +235,7 @@ export default function DeckPage() {
         <button className={button} disabled={!entries.length} onClick={() => copy('link')}>Copy share link</button>
         <button className={button} disabled={!entries.length} onClick={() => copy('list')}>Copy list</button>
         <button className={button} disabled={!entries.length} onClick={() => { if (window.confirm('Clear this deck?')) setEntries([]) }}>Clear</button>
+        <button className={button} disabled={!entries.length} onClick={() => setShot(true)} title="Tap anywhere or press Esc to exit">Screenshot mode</button>
         <span className="text-sm text-slate-600 dark:text-[#94a3b8]">
           <span className="font-medium text-slate-900 dark:text-white">{total}</span> cards
         </span>
@@ -265,14 +299,7 @@ export default function DeckPage() {
                   onClick={() => useAppStore.getState().setSelectedCard(card)}
                   aria-label={card.name}
                 >
-                  {showImages && card.img_url ? (
-                    <img src={getExternalImageUrl(card.img_url)} alt="" loading="lazy" className="w-full h-full object-cover" />
-                  ) : (
-                    <span className="p-1.5 text-xs text-left block">
-                      <span className="font-mono text-slate-500 dark:text-[#64748b]">{card.id}</span><br />{card.name}
-                    </span>
-                  )}
-                  <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded-full bg-slate-900/85 text-white text-xs font-bold">×{e.count}</span>
+                  {tile(e, card)}
                 </button>
                 <div className="flex items-center justify-center gap-1">{controls(e, card, true)}</div>
                 {priceLabel(e)}
