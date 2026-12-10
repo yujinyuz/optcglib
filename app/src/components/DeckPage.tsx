@@ -167,6 +167,36 @@ export default function DeckPage() {
 
   return (
     <div className="px-4 sm:px-6 py-6 space-y-4">
+      <div className="relative" ref={searchRef}>
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => { setQuery(e.target.value); setResultsOpen(true) }}
+          onFocus={() => setResultsOpen(true)}
+          onKeyDown={(e) => { if (e.key === 'Escape') setResultsOpen(false) }}
+          placeholder="Search cards to add (name, effect, OP16-002)…"
+          aria-label="Search cards to add"
+          className="w-full text-base sm:text-sm rounded-lg px-3 py-2 bg-white dark:bg-[#1a1d2e] border border-slate-200 dark:border-[#2e303a]"
+        />
+        {resultsOpen && query.trim() && results.length > 0 && (
+          <ul className="absolute left-0 right-0 top-full z-30 mt-1 shadow-lg max-h-[50vh] overflow-y-auto rounded-lg border border-slate-200 dark:border-[#2e303a] bg-white dark:bg-[#1a1d2e] divide-y divide-slate-100 dark:divide-[#25283a]">
+            {results.map((card) => (
+              <li key={card.id} className="flex items-center gap-2 px-3 py-1.5 text-sm">
+                {showImages && card.img_url && (
+                  <img src={getExternalImageUrl(card.img_url)} alt="" loading="lazy" className="w-10 aspect-[5/7] object-cover rounded shrink-0 bg-slate-100 dark:bg-[#25283a]" />
+                )}
+                <button className="flex-1 min-w-0 text-left truncate hover:underline" onClick={() => useAppStore.getState().setSelectedCard(card)}>
+                  <span className="font-mono text-xs text-slate-500 dark:text-[#64748b]">{card.id}</span> {card.name}
+                  <span className="text-xs text-slate-400 dark:text-[#64748b]"> · {card.category}</span>
+                </button>
+                {countOf(card.id) > 0 && <span className="text-xs font-bold">×{countOf(card.id)}</span>}
+                <button className={stepButton} onClick={() => change(card, 1)} aria-label={`Add ${card.name}`}>+</button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
       <div className="flex flex-wrap items-center gap-2">
         <button className={button} onClick={importFromClipboard}>Import from clipboard</button>
         <button className={button} disabled={!entries.length} onClick={() => copy('link')}>Copy share link</button>
@@ -201,36 +231,6 @@ export default function DeckPage() {
           ))}
         </span>
         <span role="status" className="text-sm text-emerald-600 dark:text-emerald-400">{message}</span>
-      </div>
-
-      <div className="relative" ref={searchRef}>
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => { setQuery(e.target.value); setResultsOpen(true) }}
-          onFocus={() => setResultsOpen(true)}
-          onKeyDown={(e) => { if (e.key === 'Escape') setResultsOpen(false) }}
-          placeholder="Search cards to add (name, effect, OP16-002)…"
-          aria-label="Search cards to add"
-          className="w-full text-base sm:text-sm rounded-lg px-3 py-2 bg-white dark:bg-[#1a1d2e] border border-slate-200 dark:border-[#2e303a]"
-        />
-        {resultsOpen && query.trim() && results.length > 0 && (
-          <ul className="absolute left-0 right-0 top-full z-30 mt-1 shadow-lg max-h-[50vh] overflow-y-auto rounded-lg border border-slate-200 dark:border-[#2e303a] bg-white dark:bg-[#1a1d2e] divide-y divide-slate-100 dark:divide-[#25283a]">
-            {results.map((card) => (
-              <li key={card.id} className="flex items-center gap-2 px-3 py-1.5 text-sm">
-                {showImages && card.img_url && (
-                  <img src={getExternalImageUrl(card.img_url)} alt="" loading="lazy" className="w-10 aspect-[5/7] object-cover rounded shrink-0 bg-slate-100 dark:bg-[#25283a]" />
-                )}
-                <button className="flex-1 min-w-0 text-left truncate hover:underline" onClick={() => useAppStore.getState().setSelectedCard(card)}>
-                  <span className="font-mono text-xs text-slate-500 dark:text-[#64748b]">{card.id}</span> {card.name}
-                  <span className="text-xs text-slate-400 dark:text-[#64748b]"> · {card.category}</span>
-                </button>
-                {countOf(card.id) > 0 && <span className="text-xs font-bold">×{countOf(card.id)}</span>}
-                <button className={stepButton} onClick={() => change(card, 1)} aria-label={`Add ${card.name}`}>+</button>
-              </li>
-            ))}
-          </ul>
-        )}
       </div>
 
       {missing.length > 0 && (
