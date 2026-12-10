@@ -265,7 +265,7 @@ function getStats(db: Database): { totalCards: number } {
 function getCardById(db: Database, id: string, preferredLanguage?: 'english' | 'japanese'): unknown | null {
   const translationJoin = preferredLanguage === 'japanese' ? ` LEFT JOIN ${JP_TRANSLATION_JOIN}` : '';
   const result = db.exec(
-    `SELECT ${buildCardColumns(preferredLanguage)}, ${GRID_IMAGE_COALESCE} as img_url,
+    `SELECT ${buildCardColumns(preferredLanguage)}, ${preferredLanguage === 'japanese' ? JP_IMAGE_COALESCE : GRID_IMAGE_COALESCE} as img_url,
        EXISTS(SELECT 1 FROM cards cv WHERE cv.base_id = c.base_id AND INSTR(cv.id, '_p') > 0) as has_parallel
      FROM cards c${translationJoin}
      LEFT JOIN card_images ci ON c.id = ci.card_id AND ci.img_full_url != ''
@@ -358,6 +358,8 @@ function getCardVariants(db: Database, cardId: string, preferredLanguage?: 'engl
 
 // Must match the grid's image choice in queryCards, or cached images miss offline
 const GRID_IMAGE_COALESCE = `COALESCE(MAX(CASE WHEN ci.language = 'english' THEN ci.img_full_url END), MAX(CASE WHEN ci.language = 'english-asia' THEN ci.img_full_url END), MAX(CASE WHEN ci.language = 'japanese' THEN ci.img_full_url END))`;
+// Same order as getLanguagePriority('japanese') in the card detail
+const JP_IMAGE_COALESCE = `COALESCE(MAX(CASE WHEN ci.language = 'english-asia' THEN ci.img_full_url END), MAX(CASE WHEN ci.language = 'japanese' THEN ci.img_full_url END), MAX(CASE WHEN ci.language = 'english' THEN ci.img_full_url END))`;
 
 function queryImageUrlsBySets(db: Database, sets: string[]): string[] {
   if (!sets.length) return [];

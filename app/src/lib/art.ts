@@ -1,5 +1,6 @@
 import { getCardVariants } from '../db'
 import type { Card } from '../types'
+import { getLanguagePriority } from '../utils'
 
 /** The card's next alt art (base -> _p1 -> ... -> base), or null when it has only one. */
 export async function getNextArt(card: Card, preferredLanguage: 'english' | 'japanese'): Promise<Card | null> {
@@ -7,6 +8,7 @@ export async function getNextArt(card: Card, preferredLanguage: 'english' | 'jap
   if (variants.length < 2) return null
   const i = variants.findIndex((v) => v.card.id.toUpperCase() === card.id.toUpperCase())
   const next = variants[(i + 1) % variants.length]
-  // images come English-first, the same pick the grid uses
-  return { ...next.card, img_url: next.images[0]?.imgUrl ?? null, has_parallel: true }
+  const priority = getLanguagePriority(preferredLanguage)
+  const img = [...next.images].sort((a, b) => (priority[a.language] ?? 3) - (priority[b.language] ?? 3))[0]
+  return { ...next.card, img_url: img?.imgUrl ?? null, has_parallel: true }
 }

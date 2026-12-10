@@ -48,6 +48,13 @@ export default function DeckPage() {
     setParams(text ? { list: text } : {}, { replace: true })
   }, [text, setParams])
 
+  // Language picks the image, so refetch everything when it changes
+  const [cardsLanguage, setCardsLanguage] = useState(preferredLanguage)
+  if (cardsLanguage !== preferredLanguage) {
+    setCardsLanguage(preferredLanguage)
+    setCards({})
+  }
+
   // Fetch only ids we haven't looked up yet
   useEffect(() => {
     const ids = entries.map((e) => e.id).filter((id) => !(id in cards))
