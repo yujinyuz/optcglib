@@ -57,6 +57,9 @@ export default function CardModal({ cardId, onClose }: CardModalProps) {
   }
 
   const { card, cardPacks, cardVariants, bestImageUrl, loading } = useCardData(cardId, preferredLanguage, imageLanguage)
+  // Art picked from the gallery below; tied to the card so moving to another card drops it
+  const [picked, setPicked] = useState<{ cardId: string; url: string } | null>(null)
+  const mainImageUrl = picked?.cardId === cardId ? picked.url : bestImageUrl
 
   useEffect(() => {
     if (contentRef.current) contentRef.current.scrollTop = 0
@@ -171,14 +174,20 @@ export default function CardModal({ cardId, onClose }: CardModalProps) {
           <div className="px-4 py-6">
             <CardDetailContent
               card={card}
-              bestImageUrl={bestImageUrl}
+              bestImageUrl={mainImageUrl}
               cardVariants={cardVariants}
               cardPacks={cardPacks}
               showImages={showImages}
               search={search}
               preferredLanguage={preferredLanguage}
               onMainImageClick={(url) => setZoomedImg(url)}
-              {...(showImages ? { onAltImageClick: (url: string) => setZoomedImg(url) } : {})}
+              {...(showImages ? {
+                onAltImageClick: (url: string) => {
+                  setPicked({ cardId, url })
+                  // The gallery is at the bottom; bring the main image into view
+                  contentRef.current?.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' })
+                },
+              } : {})}
               variant="modal"
             />
           </div>

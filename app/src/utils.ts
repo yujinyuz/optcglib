@@ -199,14 +199,12 @@ export function formatBytes(bytes: number): string {
 /** Group card variant images by language */
 interface ArtImage {
   imgUrl: string
-  isCurrentVariant: boolean
   packName?: string
   variantSuffix?: string
 }
 
 export function groupImagesByLanguage(
   variants: { card: Card; images: { language: string; imgUrl: string | null }[]; packs: { title: string; language: string }[] }[],
-  currentCardId: string
 ): { english: ArtImage[]; japanese: ArtImage[] } {
   const enByUrl = new Map<string, ArtImage>()
   const jpByUrl = new Map<string, ArtImage>()
@@ -214,7 +212,6 @@ export function groupImagesByLanguage(
   for (const variant of variants) {
     const enPack = variant.packs.find(p => p.language === 'english')
     const jpPack = variant.packs.find(p => p.language === 'japanese')
-    const isCurrent = variant.card.id === currentCardId
 
     for (const img of variant.images) {
       if (!img.imgUrl) continue
@@ -225,11 +222,11 @@ export function groupImagesByLanguage(
         : ''
       if (img.language === 'japanese') {
         const packName = jpPack ? cleanPackName(jpPack.title) : undefined
-        const entry: ArtImage = { imgUrl: img.imgUrl, isCurrentVariant: isCurrent, packName, variantSuffix }
+        const entry: ArtImage = { imgUrl: img.imgUrl, packName, variantSuffix }
         if (!jpByUrl.has(img.imgUrl)) jpByUrl.set(img.imgUrl, entry)
       } else if (img.language === 'english') {
         const packName = enPack ? cleanPackName(enPack.title) : undefined
-        const entry: ArtImage = { imgUrl: img.imgUrl, isCurrentVariant: isCurrent, packName, variantSuffix }
+        const entry: ArtImage = { imgUrl: img.imgUrl, packName, variantSuffix }
         if (!enByUrl.has(img.imgUrl)) enByUrl.set(img.imgUrl, entry)
       }
     }

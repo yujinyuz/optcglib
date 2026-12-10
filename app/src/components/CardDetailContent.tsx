@@ -19,16 +19,17 @@ interface CardDetailContentProps {
 
 interface CardImageGalleryProps {
   variants: { card: Card; images: { language: string; imgUrl: string | null }[]; packs: { title: string; language: string }[] }[]
-  currentCardId: string
+  /** Image shown on top; it gets the ring */
+  selectedImgUrl: string | null
   onAltImageClick?: (url: string) => void
 }
 
-function CardImageGallery({ variants, currentCardId, onAltImageClick }: CardImageGalleryProps) {
-  const { english, japanese } = groupImagesByLanguage(variants, currentCardId)
+function CardImageGallery({ variants, selectedImgUrl, onAltImageClick }: CardImageGalleryProps) {
+  const { english, japanese } = groupImagesByLanguage(variants)
   const groups: [string, typeof english][] = [['English', english], ['Japanese', japanese]]
 
   if (onAltImageClick) {
-    /* Inline images with zoom */
+    /* Inline images: clicking one shows it as the main image */
     return (
       <div className="space-y-4">
         {groups.map(([label, images]) =>
@@ -41,8 +42,8 @@ function CardImageGallery({ variants, currentCardId, onAltImageClick }: CardImag
                     <ImageLoader
                       src={getExternalImageUrl(img.imgUrl)}
                       alt=""
-                      className={`w-full aspect-[5/7] rounded-lg shadow-md cursor-zoom-in ${img.isCurrentVariant ? 'ring-2 ring-[#3b82f6]' : ''}`}
-                      onClick={() => onAltImageClick(getExternalImageUrl(img.imgUrl))}
+                      className={`w-full aspect-[5/7] rounded-lg shadow-md cursor-pointer ${img.imgUrl === selectedImgUrl ? 'ring-2 ring-[#3b82f6]' : ''}`}
+                      onClick={() => onAltImageClick(img.imgUrl)}
                     />
                     <a
                       href={img.imgUrl}
@@ -301,7 +302,7 @@ export default function CardDetailContent({
           <h3 className="text-[11px] text-slate-500 dark:text-[#64748b] uppercase tracking-wider font-semibold mb-2">
             Card Images
           </h3>
-          <CardImageGallery variants={cardVariants} currentCardId={card.id} onAltImageClick={onAltImageClick} />
+          <CardImageGallery variants={cardVariants} selectedImgUrl={bestImageUrl} onAltImageClick={onAltImageClick} />
         </div>
       )}
 
