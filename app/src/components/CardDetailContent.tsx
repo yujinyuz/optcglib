@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type MouseEvent } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { useAppStore } from '../store'
 import { createPortal } from 'react-dom'
 import type { Card } from '../types'
 import { COLOR_HEX, RARITY_SHORT, RARITY_FULL, CATEGORY_COLORS } from '../types'
-import { decodeHtmlEntities, escapeHtml, renderCardText, highlightSearchText, getAttributeIcon, getAttributeColor, getTextColorForBg, costCircleBg, getExternalImageUrl, groupImagesByLanguage } from '../utils'
+import { decodeHtmlEntities, escapeHtml, renderCardText, highlightSearchText, linkCardNames, getAttributeIcon, getAttributeColor, getTextColorForBg, costCircleBg, getExternalImageUrl, groupImagesByLanguage } from '../utils'
 import ImageLoader from './ImageLoader'
 import PriceLinks from './PriceLinks'
 import { prefersReducedMotion } from '../lib/spring'
@@ -107,6 +109,18 @@ export default function CardDetailContent({
   const [picked, setPicked] = useState<{ cardId: string; url: string } | null>(null)
   const mainUrl = picked?.cardId === card.id ? picked.url : bestImageUrl
   const mainImageRef = useRef<HTMLDivElement>(null)
+  const navigate = useNavigate()
+
+  /* A [Name] in the effect text searches card names for it */
+  const onCardRefClick = (e: MouseEvent) => {
+    const ref = (e.target as HTMLElement).closest('.card-ref')
+    if (!ref) return
+    const name = ref.textContent!.slice(1, -1)
+    if (window.location.pathname !== '/') navigate('/') // URL filters only sync on '/'
+    const { setFilters, setSelectedCard } = useAppStore.getState()
+    setSelectedCard(null)
+    setFilters({ search: name, searchScopes: ['name'] })
+  }
   const [zoomed, setZoomed] = useState<string | null>(null)
 
   const pick = (url: string) => {
@@ -237,17 +251,17 @@ export default function CardDetailContent({
         {/* Card Effect */}
         {(card.effect || card.trigger_text) && (
           <div className={`${px} pb-3`}>
-            <div className={`mt-3 rounded-xl bg-white dark:bg-[#0f1117] ${p}`}>
+            <div className={`mt-3 rounded-xl bg-white dark:bg-[#0f1117] ${p}`} onClick={onCardRefClick}>
               {card.effect && (
                 <div
                   className="text-sm text-slate-900 dark:text-white leading-relaxed"
-                  dangerouslySetInnerHTML={{ __html: highlightSearchText(renderCardText(card.effect), search) }}
+                  dangerouslySetInnerHTML={{ __html: highlightSearchText(linkCardNames(renderCardText(card.effect)), search) }}
                 />
               )}
               {card.trigger_text && (
                 <div
                   className={`text-sm text-slate-700 dark:text-[#94a3b8] leading-relaxed ${card.effect ? 'mt-2' : ''}`}
-                  dangerouslySetInnerHTML={{ __html: highlightSearchText(renderCardText(card.trigger_text), search) }}
+                  dangerouslySetInnerHTML={{ __html: highlightSearchText(linkCardNames(renderCardText(card.trigger_text)), search) }}
                 />
               )}
             </div>

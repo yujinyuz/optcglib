@@ -105,6 +105,14 @@ function highlightKeywords(html: string): string {
     .join('')
 }
 
+/** Turn leftover [Name] refs (keywords are already badges) into buttons; run after renderCardText, before highlightSearchText. */
+export function linkCardNames(html: string): string {
+  return html
+    .split(/(<[^>]+>)/g)
+    .map((segment) => segment.startsWith('<') ? segment : segment.replace(/\[([^\]]+)\]/g, '<button type="button" class="card-ref">[$1]</button>'))
+    .join('')
+}
+
 /**
  * Highlight search terms in plain text. Returns HTML with <mark> tags.
  * Case-insensitive matching. Preserves existing HTML tags.
