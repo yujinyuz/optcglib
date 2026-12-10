@@ -26,7 +26,7 @@ export function useCardData(id: string | undefined, preferredLanguage: 'english'
         if (result) {
           const [packs, variantsResult] = await Promise.all([
             getCardPacks(result.id),
-            getCardVariants(result.base_id),
+            getCardVariants(result.base_id, preferredLanguage),
           ])
           if (cancelled) return
           setCardPacks(packs)

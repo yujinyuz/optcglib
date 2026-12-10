@@ -41,51 +41,42 @@ function sendRequest<T>(type: string, payload?: unknown): Promise<T> {
   });
 }
 
-export async function initDB(): Promise<void> {
-  await sendRequest<void>('init');
+export function initDB(): Promise<void> {
+  return sendRequest<void>('init');
 }
 
-export async function queryCards(filters: QueryCardsFilters): Promise<{ cards: Card[]; total: number }> {
-  const result = await sendRequest<{ cards: Card[]; total: number }>('queryCards', filters);
-  return result;
+export function queryCards(filters: QueryCardsFilters): Promise<{ cards: Card[]; total: number }> {
+  return sendRequest<{ cards: Card[]; total: number }>('queryCards', filters);
 }
 
-export async function querySets(): Promise<string[]> {
-  const result = await sendRequest<string[]>('querySets');
-  return result;
+export function querySets(): Promise<string[]> {
+  return sendRequest<string[]>('querySets');
 }
 
-export async function queryBlocks(): Promise<number[]> {
-  const result = await sendRequest<number[]>('queryBlocks');
-  return result;
+export function queryBlocks(): Promise<number[]> {
+  return sendRequest<number[]>('queryBlocks');
 }
 
-export async function getCardById(id: string, preferredLanguage?: 'english' | 'japanese', imageLanguage?: 'english' | 'japanese'): Promise<Card | null> {
-  const result = await sendRequest<Card | null>('getCardById', { id, preferredLanguage, imageLanguage });
-  return result;
+export function getCardById(id: string, preferredLanguage?: 'english' | 'japanese', imageLanguage?: 'english' | 'japanese'): Promise<Card | null> {
+  return sendRequest<Card | null>('getCardById', { id, preferredLanguage, imageLanguage });
 }
 
-export async function getCardPacks(cardId: string): Promise<{ packId: string; label: string; rawTitle: string }[]> {
-  const result = await sendRequest<{ packId: string; label: string; rawTitle: string }[]>('getCardPacks', { cardId });
-  return result;
+export function getCardPacks(cardId: string): Promise<{ packId: string; label: string; rawTitle: string }[]> {
+  return sendRequest<{ packId: string; label: string; rawTitle: string }[]>('getCardPacks', { cardId });
 }
 
-export async function getCardVariants(cardId: string, preferredLanguage?: 'english' | 'japanese'): Promise<{ variants: { card: Card; images: { language: string; imgUrl: string | null }[]; packs: { title: string; language: string }[] }[] }> {
-  const result = await sendRequest<{ variants: { card: Card; images: { language: string; imgUrl: string | null }[]; packs: { title: string; language: string }[] }[] }>('getCardVariants', { cardId, preferredLanguage });
-  return result;
+export function getCardVariants(cardId: string, preferredLanguage?: 'english' | 'japanese'): Promise<{ variants: { card: Card; images: { language: string; imgUrl: string | null }[]; packs: { title: string; language: string }[] }[] }> {
+  return sendRequest<{ variants: { card: Card; images: { language: string; imgUrl: string | null }[]; packs: { title: string; language: string }[] }[] }>('getCardVariants', { cardId, preferredLanguage });
 }
 
-export async function getStats(): Promise<{ totalCards: number }> {
-  const result = await sendRequest<{ totalCards: number }>('getStats');
-  return result;
+export function getStats(): Promise<{ totalCards: number }> {
+  return sendRequest<{ totalCards: number }>('getStats');
 }
 
-export async function queryImageUrlsBySets(sets: string[], imageLanguage?: 'english' | 'japanese'): Promise<string[]> {
-  const result = await sendRequest<string[]>('queryImageUrlsBySets', { sets, imageLanguage });
-  return result;
+export function queryImageUrlsBySets(sets: string[], imageLanguage?: 'english' | 'japanese'): Promise<string[]> {
+  return sendRequest<string[]>('queryImageUrlsBySets', { sets, imageLanguage });
 }
 
-export async function queryAllSetImageUrls(imageLanguage?: 'english' | 'japanese'): Promise<Record<string, string[]>> {
-  const result = await sendRequest<Record<string, string[]>>('queryAllSetImageUrls', { imageLanguage });
-  return result;
+export function queryAllSetImageUrls(imageLanguage?: 'english' | 'japanese'): Promise<Record<string, string[]>> {
+  return sendRequest<Record<string, string[]>>('queryAllSetImageUrls', { imageLanguage });
 }

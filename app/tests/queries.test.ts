@@ -1,0 +1,46 @@
+// The worker's SQL, run against the real seeded DB (../optcg.db)
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
+import { queryCards } from '../src/lib/queries.ts';
+
+const require = createRequire(import.meta.url);
+const SQL = await require('sql.js')();
+const db = new SQL.Database(readFileSync(new URL('../../optcg.db', import.meta.url)));
+
+type Row = { id: string; name: string; img_url: string | null };
+const find = (filters: Parameters<typeof queryCards>[1]) =>
+  queryCards(db, { hideVariants: true, limit: 500, ...filters }) as { cards: Row[]; total: number };
+
+test('scoped search reads Japanese name and type text in Japanese mode', () => {
+  const jp = find({ search: 'ルフィ', searchScope: ['name'], preferredLanguage: 'japanese' });
+  assert.ok(jp.total > 50, `only ${jp.total} Japanese name matches`);
+  assert.equal(find({ search: 'ルフィ', searchScope: ['name'], preferredLanguage: 'english' }).total < jp.total, true);
+  assert.ok(find({ search: '麦わらの一味', searchScope: ['type'], preferredLanguage: 'japanese' }).total > 50);
+});
+
+test('color filter includes Japanese-only promos', () => {
+  assert.deepEqual(find({ search: 'P-120', colors: ['Yellow'] }).cards.map((c) => c.id), ['P-120']);
+});
+
+test('% and _ in a search are literal, not wildcards', () => {
+  assert.equal(find({ search: '%', searchScope: ['name'] }).total, 0);
+  assert.equal(find({ search: '_', searchScope: ['name'] }).total, 0);
+});
+
+test('image follows the image language', () => {
+  const [en] = find({ search: 'OP01-001', imageLanguage: 'english' }).cards;
+  const [jp] = find({ search: 'OP01-001', imageLanguage: 'japanese' }).cards;
+  assert.match(en.img_url!, /\/\/en\.onepiece-cardgame/);
+  assert.match(jp.img_url!, /\/\/www\.onepiece-cardgame/);
+});
+
+test('filters narrow and paging adds up', () => {
+  const all = find({});
+  const red = find({ colors: ['Red'] });
+  assert.ok(red.total > 0 && red.total < all.total);
+  const page2 = queryCards(db, { hideVariants: true, limit: 50, offset: 50 }) as { cards: Row[] };
+  assert.equal(page2.cards[0].id, all.cards[50].id);
+  assert.ok(find({ search: '7c' }).total > 0);
+});

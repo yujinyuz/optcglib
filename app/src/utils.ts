@@ -43,68 +43,61 @@ export function renderCardText(text: string | null | undefined): string {
   return highlightKeywords(sanitized)
 }
 
-/**
- * Highlight OPTCG keywords in rendered HTML text.
- * Wraps keywords in a styled span without breaking existing HTML tags.
- * Keywords extracted from english/english-asia source data.
- */
-/**
- * Highlight OPTCG keywords in rendered HTML text.
- * Wraps keywords in styled spans without breaking existing HTML tags.
- */
+/* OPTCG keyword → CSS class, built once (it runs for every effect text on every render) */
+// Static non-DON!! entries
+const staticEntries: [RegExp, string, string][] = [
+  [/\[On Your Opponent's Attack\]/g, 'kw-on-opponent-attack', "On Your Opponent's Attack"],
+  [/\[Activate: Main\]/g, 'kw-activate-main', 'Activate: Main'],
+  [/\[Rush: Character\]/g, 'kw-rush-char', 'Rush: Character'],
+  [/\[End of Your Turn\]/g, 'kw-end-turn', 'End of Your Turn'],
+  [/\[Opponent's Turn\]/g, 'kw-opponent-turn', "Opponent's Turn"],
+  [/\[Once Per Turn\]/g, 'kw-once-per-turn', 'Once Per Turn'],
+  [/\[When Attacking\]/g, 'kw-when-attacking', 'When Attacking'],
+  [/\[Counter\]/g, 'kw-counter', 'Counter'],
+  [/\[Blocker\]/g, 'kw-blocker', 'Blocker'],
+  [/\[Trigger\]/g, 'kw-trigger', 'Trigger'],
+  [/\[Unblockable\]/g, 'kw-unblockable', 'Unblockable'],
+  [/\[Banish\]/g, 'kw-banish', 'Banish'],
+  [/\[On Play\]/g, 'kw-on-play', 'On Play'],
+  [/\[On Block\]/g, 'kw-on-block', 'On Block'],
+  [/\[On K\.O\.\]/g, 'kw-on-ko', 'On K.O.'],
+  [/\[Your Turn\]/g, 'kw-your-turn', 'Your Turn'],
+  [/\[Main\]/g, 'kw-main', 'Main'],
+  [/\[Rush\]/g, 'kw-rush', 'Rush'],
+  [/\[Double Attack\]/g, 'kw-double-attack', 'Double Attack'],
+]
+
+// Generated DON!! -N entries
+const donNegativeValues = [-10, -8, -7, -6, -5, -4, -3, -2, -1]
+const donNegativeEntries: [RegExp, string, string][] = donNegativeValues.map(n => [
+  new RegExp(`\\[DON!! ${n}\\]`, 'g'),
+  'kw-don',
+  `DON!! ${n}`,
+])
+
+// Generated DON!! xN entries
+const donXValues = [1, 2, 3, 4, 5, 6, 7, 8, 9]
+const donXEntries: [RegExp, string, string][] = donXValues.map(n => [
+  new RegExp(`\\[DON!! x${n}\\]`, 'g'),
+  'kw-don',
+  `DON!! x${n}`,
+])
+
+// Keyword → CSS class mapping (longest first to avoid partial matches)
+const KEYWORD_MAP: [RegExp, string, string][] = [
+  ...staticEntries,
+  ...donNegativeEntries,
+  ...donXEntries,
+]
+
+/** Highlight OPTCG keywords in rendered HTML text, without breaking existing tags. */
 function highlightKeywords(html: string): string {
-  // Static non-DON!! entries
-  const staticEntries: [RegExp, string, string][] = [
-    [/\[On Your Opponent's Attack\]/g, 'kw-on-opponent-attack', "On Your Opponent's Attack"],
-    [/\[Activate: Main\]/g, 'kw-activate-main', 'Activate: Main'],
-    [/\[Rush: Character\]/g, 'kw-rush-char', 'Rush: Character'],
-    [/\[End of Your Turn\]/g, 'kw-end-turn', 'End of Your Turn'],
-    [/\[Opponent's Turn\]/g, 'kw-opponent-turn', "Opponent's Turn"],
-    [/\[Once Per Turn\]/g, 'kw-once-per-turn', 'Once Per Turn'],
-    [/\[When Attacking\]/g, 'kw-when-attacking', 'When Attacking'],
-    [/\[Counter\]/g, 'kw-counter', 'Counter'],
-    [/\[Blocker\]/g, 'kw-blocker', 'Blocker'],
-    [/\[Trigger\]/g, 'kw-trigger', 'Trigger'],
-    [/\[Unblockable\]/g, 'kw-unblockable', 'Unblockable'],
-    [/\[Banish\]/g, 'kw-banish', 'Banish'],
-    [/\[On Play\]/g, 'kw-on-play', 'On Play'],
-    [/\[On Block\]/g, 'kw-on-block', 'On Block'],
-    [/\[On K\.O\.\]/g, 'kw-on-ko', 'On K.O.'],
-    [/\[Your Turn\]/g, 'kw-your-turn', 'Your Turn'],
-    [/\[Main\]/g, 'kw-main', 'Main'],
-    [/\[Rush\]/g, 'kw-rush', 'Rush'],
-    [/\[Double Attack\]/g, 'kw-double-attack', 'Double Attack'],
-  ]
-
-  // Generated DON!! -N entries
-  const donNegativeValues = [-10, -8, -7, -6, -5, -4, -3, -2, -1]
-  const donNegativeEntries: [RegExp, string, string][] = donNegativeValues.map(n => [
-    new RegExp(`\\[DON!! ${n}\\]`, 'g'),
-    'kw-don',
-    `DON!! ${n}`,
-  ])
-
-  // Generated DON!! xN entries
-  const donXValues = [1, 2, 3, 4, 5, 6, 7, 8, 9]
-  const donXEntries: [RegExp, string, string][] = donXValues.map(n => [
-    new RegExp(`\\[DON!! x${n}\\]`, 'g'),
-    'kw-don',
-    `DON!! x${n}`,
-  ])
-
-  // Keyword → CSS class mapping (longest first to avoid partial matches)
-  const keywordMap: [RegExp, string, string][] = [
-    ...staticEntries,
-    ...donNegativeEntries,
-    ...donXEntries,
-  ]
-
   // Split into HTML tags and text segments, only replace in text
   return html
     .split(/(<[^>]+>)/g)
     .map((segment) => {
       if (segment.startsWith('<')) return segment
-      for (const [regex, cls, replacement] of keywordMap) {
+      for (const [regex, cls, replacement] of KEYWORD_MAP) {
         segment = segment.replace(regex, `<span class="${cls}">${replacement}</span>`)
       }
       return segment
