@@ -47,6 +47,7 @@ See [`codemap.md`](codemap.md) for the full architectural atlas. Sub-maps exist 
 | Dev server | `cd app && npm run dev` | Vite dev server |
 | Re-seed DB | `python3 seed.py --clean` | Creates `optcg.db` at root. English-Asia is primary source; English and Japanese contribute images/pack memberships for existing cards. |
 | Copy DB to app | `cp optcg.db app/public/optcg.db` | Generates the browser DB after every re-seed; do not commit this copy. |
+| Update prices | `python3 scrape_prices.py [--sets op16]` | Scrapes Yuyu-tei set pages (3s apart) into `app/public/prices.json` (committed). A price point is appended only when it changed. Weekly in CI (`update-prices.yml`). |
 | Lint | `cd app && npm run lint` | ESLint only. |
 | Test | `cd app && npm test` / `python3 -m unittest discover tests` | `node --test` (no deps) for search parsing; unittest for `seed.py`. |
 

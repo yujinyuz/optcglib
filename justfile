@@ -21,3 +21,7 @@ seed:
 # Copy existing DB to app (after manual re-seed)
 cpdb:
 	cp optcg.db app/public/optcg.db
+
+# Scrape Yuyu-tei prices into app/public/prices.json (all sets, or: just prices op16 st21)
+prices *sets:
+	python3 scrape_prices.py {{ if sets == "" { "" } else { "--sets " + sets } }}
