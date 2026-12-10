@@ -157,7 +157,7 @@ export default function CardModal({ cardId, onClose }: CardModalProps) {
             contentRef.current = el
             modalRef.current = el
           }}
-          className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-white dark:bg-[#1a1d2e] shadow-2xl"
+          className="relative w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-2xl bg-white dark:bg-[#1a1d2e] shadow-2xl"
           style={{
             animation: closing
               ? `modalContentOutSpring ${reducedMotion ? 100 : 200}ms var(--ease-out-quart) forwards`
@@ -218,7 +218,7 @@ export default function CardModal({ cardId, onClose }: CardModalProps) {
             <ImageLoader
               src={zoomedImg}
               alt="Full view"
-              className="max-w-[90vw] max-h-[90vh] object-contain"
+              className="max-w-[90vw] max-h-[90dvh] object-contain"
               onClick={() => setZoomedImg(null)}
             />
           </div>
