@@ -24,7 +24,8 @@ export function buildFtsQuery(raw: string): string {
   return raw
     .split(/\s+/)
     .map((w) => w.replace(/["*]/g, ''))
-    .filter(Boolean)
+    // A word with no letter/digit (e.g. "&") has no tokens, matches nothing and would sink the whole AND
+    .filter((w) => /[\p{L}\p{N}]/u.test(w))
     .map((w) => `"${w}*"`)
     .join(' ');
 }

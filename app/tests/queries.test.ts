@@ -24,6 +24,10 @@ test('color filter includes Japanese-only promos', () => {
   assert.deepEqual(find({ search: 'P-120', colors: ['Yellow'] }).cards.map((c) => c.id), ['P-120']);
 });
 
+test('words joined by & are found', () => {
+  assert.ok(find({ search: 'Sanji & Pudding' }).cards.some((c) => c.id === 'EB02-035'));
+});
+
 test('% and _ in a search are literal, not wildcards', () => {
   assert.equal(find({ search: '%', searchScope: ['name'] }).total, 0);
   assert.equal(find({ search: '_', searchScope: ['name'] }).total, 0);

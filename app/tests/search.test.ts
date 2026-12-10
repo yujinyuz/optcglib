@@ -15,6 +15,8 @@ test('buildFtsQuery quotes each word as a prefix term', () => {
   assert.equal(buildFtsQuery('zoro  straw'), '"zoro*" "straw*"');
   assert.equal(buildFtsQuery('luf*'), '"luf*"');
   assert.equal(buildFtsQuery('"'), '');
+  // Punctuation-only words have no tokens; as a term they would match nothing and sink the whole AND
+  assert.equal(buildFtsQuery('sanji & pudding'), '"sanji*" "pudding*"');
 });
 
 test('FTS syntax chars in user input do not break MATCH', async () => {
@@ -26,7 +28,7 @@ test('FTS syntax chars in user input do not break MATCH', async () => {
   const count = (raw: string) =>
     db.exec('SELECT count(*) FROM cards_fts WHERE search_text MATCH ?', [buildFtsQuery(raw)])[0].values[0][0];
 
-  for (const raw of ['"zoro', '(zoro', 'zoro)', '(Rush)', 'OP01-001', 'zoro (rush', 'ror']) {
+  for (const raw of ['"zoro', '(zoro', 'zoro)', '(Rush)', 'OP01-001', 'zoro (rush', 'ror', 'roronoa & zoro', 'roronoa - zoro']) {
     assert.equal(count(raw), 1, raw);
   }
   assert.equal(count('luffy'), 0);
