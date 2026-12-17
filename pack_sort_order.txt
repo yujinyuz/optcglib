@@ -1,5 +1,7 @@
 # Pack sort order — newest first. One prefix per line.
 # When upstream adds a new pack, add it to the TOP of this file.
+ST-38
+ST-37
 OP-18
 EB-05
 OP-17
