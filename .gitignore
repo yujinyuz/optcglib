@@ -22,3 +22,6 @@ app/public/optcg.db
 # Local agent tool state
 .opencode/
 .superpowers/
+# Agent codemaps (regenerated locally)
+codemap.md
+.slim/
