@@ -1,3 +1,5 @@
+import contextlib
+import io
 import unittest
 
 import scrape_prices
@@ -27,6 +29,17 @@ class ScrapePricesTests(unittest.TestCase):
             [("OP16-001", "L", "op16/10001", 480), ("OP16-001", "P-L", "op16/10002", 2980)],
         )
         self.assertEqual(cards[0]["name"], "エース&サボ")
+
+    def test_parse_set_page_logs_skipped_cards(self) -> None:
+        no_price = BLOCK.format(rarity="SR", name="ルフィ", cls="", price="", cid="10003").replace("OP16-001", "OP16-002")
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            cards = scrape_prices.parse_set_page(PAGE + no_price)
+        self.assertEqual(len(cards), 2)
+        self.assertEqual(
+            err.getvalue().splitlines(),
+            ["  skip - - ドン!!カード: missing card number", "  skip OP16-002 SR ルフィ: missing price"],
+        )
 
     def test_merge_appends_only_on_change(self) -> None:
         cards = scrape_prices.parse_set_page(PAGE)

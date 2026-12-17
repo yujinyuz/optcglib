@@ -46,6 +46,9 @@ def parse_set_page(html: str) -> list[dict]:
     for block in html.split('class="card-product')[1:]:
         alt, price, ver, cid = ALT_RE.search(block), PRICE_RE.search(block), VER_RE.search(block), CID_RE.search(block)
         if not (alt and price and ver and cid):
+            missing = [n for n, m in (("card number", alt), ("price", price), ("ver", ver), ("cid", cid)) if not m]
+            label = re.search(r'alt="([^"]*)"', block)
+            print(f"  skip {label.group(1) if label else '?'}: missing {', '.join(missing)}", file=sys.stderr)
             continue
         cards.append({
             "base_id": alt.group(1),
