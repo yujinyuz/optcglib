@@ -179,7 +179,12 @@ export function queryCards(db: Database, filters: QueryCardsFilters): { cards: u
     { key: 'colors', buildWhere: (vals) => ({ sql: `c.base_id IN (SELECT card_id FROM card_colors WHERE color IN (${placeholders(vals.length)}))`, params: vals }) },
     { key: 'sets', buildWhere: (vals) => {
       const clauses = vals.map(() => 'c.id LIKE ?').join(' OR ');
-      return { sql: `(${clauses})`, params: vals.map(s => `${s}-%`) };
+      // Also cards printed in that set's pack under another ID prefix (e.g. OP12-023_r1 in ST-32);
+      // matched by base_id because the grid hides variants
+      return {
+        sql: `(${clauses} OR c.base_id IN (SELECT cv.base_id FROM cards cv JOIN card_packs cp ON cp.card_id = cv.id JOIN packs p ON p.id = cp.pack_id AND p.language = cp.language WHERE REPLACE(p.label, '-', '') IN (${placeholders(vals.length)})))`,
+        params: [...vals.map(s => `${s}-%`), ...vals],
+      };
     }},
   ];
 
