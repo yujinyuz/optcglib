@@ -22,6 +22,8 @@ from html import unescape
 from datetime import date
 from pathlib import Path
 
+from seed import JAPANESE_RE
+
 ROOT = Path(__file__).parent
 DEFAULT_OUT = ROOT / "app" / "public" / "prices.json"
 SET_URL = "https://yuyu-tei.jp/sell/opc/s/{}"
@@ -72,10 +74,9 @@ PHRASES = {
 PHRASE_RE = re.compile("|".join(map(re.escape, sorted(PHRASES, key=len, reverse=True))))
 # Character aliases, already part of the English card name: Mr.2.Bon.Kurei(Bentham)
 ALIASES = {
-    "ベンサム", "ギャルディーノ", "ダズ・ボーネス", "ミキータ", "ザラ", "ジェム", "マリアンヌ", "ドロフィー", "ベーブ", "ニョン婆", "茶ひげ",
+    "ベンサム", "ギャルディーノ", "ダズ・ボーネス", "ミキータ", "ザラ", "ジェム", "マリアンヌ", "ドロフィー", "ベーブ", "ニョン婆", "茶ひげ", "クロコダイル",
 }
 MONTH_RE = re.compile(r"(?:(\d{4})年)?(1[0-2]|[1-9])月((?:特大)?号)?")
-JAPANESE_RE = re.compile(r"[ぁ-ヿ一-鿿]")
 
 
 def set_slugs(db_path: str) -> list[str]:

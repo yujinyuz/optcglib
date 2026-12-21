@@ -1,3 +1,4 @@
+import contextlib
 import json
 import sqlite3
 import tempfile
@@ -158,6 +159,35 @@ class SeedJunctionTests(unittest.TestCase):
 
         self.assertEqual(conn.execute("SELECT color FROM card_colors WHERE card_id = 'P-120'").fetchall(), [("Yellow",)])
         self.assertEqual(conn.execute("SELECT type FROM card_types WHERE card_id = 'OP01-001'").fetchall(), [("Straw Hat Crew",)])
+
+
+class EnglishTextTests(unittest.TestCase):
+    def test_japanese_only_rows_get_english_text(self) -> None:
+        with contextlib.closing(sqlite3.connect(":memory:")) as conn:
+            conn.executescript(seed.SCHEMA_FILE.read_text())
+            conn.executemany(
+                "INSERT INTO cards (id, base_id, name, rarity, category, effect, types_json) VALUES (?, ?, ?, '', '', ?, ?)",
+                [
+                    ("ST01-004", "ST01-004", "Sanji", "Draw 1.", '["Navy"]'),
+                    ("ST01-004_p1", "ST01-004", "サンジ", "1枚引く。", '["海軍"]'),
+                    ("P-120", "P-120", "サンジ", "2枚引く。", '["海軍", "新種"]'),
+                ],
+            )
+            conn.executemany(
+                "INSERT INTO card_translations (card_id, language, name, effect, trigger_text, types_json) VALUES (?, 'japanese', 'サンジ', '', '', ?)",
+                [("ST01-004", '["海軍"]'), ("P-120", '["海軍", "新種"]')],
+            )
+            conn.executemany("INSERT INTO card_types VALUES (?, ?)", [("ST01-004", "Navy"), ("ST01-004", "海軍"), ("P-120", "海軍")])
+            seed.add_english_text(conn)
+            self.assertEqual(
+                conn.execute("SELECT id, name, effect, types_json FROM cards ORDER BY id").fetchall(),
+                [
+                    ("P-120", "Sanji", "2枚引く。", '["Navy", "新種"]'),
+                    ("ST01-004", "Sanji", "Draw 1.", '["Navy"]'),
+                    ("ST01-004_p1", "Sanji", "Draw 1.", '["Navy"]'),
+                ],
+            )
+            self.assertEqual(sorted(conn.execute("SELECT * FROM card_types").fetchall()), [("P-120", "Navy"), ("ST01-004", "Navy")])
 
 
 if __name__ == "__main__":

@@ -18,6 +18,7 @@ import html
 import json
 import re
 import sqlite3
+from collections import Counter, defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).parent
@@ -26,6 +27,7 @@ DEFAULT_LANGUAGES = ["english", "english-asia", "japanese"]
 DEFAULT_DB = "optcg.db"
 SCHEMA_FILE = ROOT / "schema.sql"
 PACK_SORT_FILE = ROOT / "pack_sort_order.txt"
+JAPANESE_RE = re.compile(r"[ぁ-ヿ一-鿿]")
 
 
 SORT_ORDER_SOURCE_LANGUAGES = {"english-asia", "japanese"}
@@ -459,6 +461,59 @@ def seed_cards(
     return total_cards, new_base_cards
 
 
+def add_english_text(conn: sqlite3.Connection):
+    """Give rows that only exist in the Japanese source English text.
+
+    Alternate arts copy their English base card. Japanese-only cards get the name and
+    types other cards use for the same Japanese ones; their effect stays Japanese.
+    """
+    names, types = defaultdict(Counter), defaultdict(Counter)
+    for jp_name, jp_types, name, en_types in conn.execute(
+        """SELECT t.name, t.types_json, c.name, c.types_json
+           FROM card_translations t JOIN cards c ON c.id = t.card_id
+           WHERE t.language = 'japanese'"""
+    ):
+        if not JAPANESE_RE.search(name):
+            names[jp_name][name] += 1
+        jp_list, en_list = json.loads(jp_types), json.loads(en_types)
+        if len(jp_list) == len(en_list):
+            for jp, en in zip(jp_list, en_list):
+                if not JAPANESE_RE.search(en):
+                    types[jp][en] += 1
+
+    def english(known: dict[str, Counter], text: str) -> str:
+        if not JAPANESE_RE.search(text) or text not in known:
+            return text
+        return known[text].most_common(1)[0][0]
+
+    for card_id, name, types_json in conn.execute("SELECT id, name, types_json FROM cards WHERE id = base_id").fetchall():
+        if JAPANESE_RE.search(name + types_json):
+            en_types = [english(types, t) for t in json.loads(types_json)]
+            conn.execute(
+                "UPDATE cards SET name = ?, types_json = ? WHERE id = ?",
+                (english(names, name), json.dumps(en_types, ensure_ascii=False), card_id),
+            )
+
+    for card_id, base_id, name, types_json in conn.execute("SELECT id, base_id, name, types_json FROM cards WHERE id != base_id").fetchall():
+        if JAPANESE_RE.search(name + types_json):
+            conn.execute(
+                """UPDATE cards SET (name, effect, trigger_text, types_json) =
+                       (SELECT name, effect, trigger_text, types_json FROM cards WHERE id = ?)
+                   WHERE id = ? AND EXISTS (SELECT 1 FROM cards WHERE id = ?)""",
+                (base_id, card_id, base_id),
+            )
+
+    for card_id, card_type in conn.execute("SELECT card_id, type FROM card_types").fetchall():
+        en_type = english(types, card_type)
+        if en_type != card_type:
+            conn.execute("DELETE FROM card_types WHERE card_id = ? AND type = ?", (card_id, card_type))
+            conn.execute("INSERT OR IGNORE INTO card_types (card_id, type) VALUES (?, ?)", (card_id, en_type))
+    conn.commit()
+
+    left = [i for i, name in conn.execute("SELECT id, name FROM cards") if JAPANESE_RE.search(name)]
+    print(f"  Cards without an English name: {', '.join(left) or 'none'}")
+
+
 def rebuild_fts_index(conn: sqlite3.Connection):
     """Rebuild cards_fts to include base card text + all translations."""
     conn.execute("DELETE FROM cards_fts")
@@ -571,6 +626,8 @@ def main():
         total_unique += unique
         print(f"  Total cards for {language}: {total} ({unique} new unique)")
 
+    print("\nFilling in English text for Japanese-only rows...")
+    add_english_text(conn)
     rebuild_fts_index(conn)
 
     print("\nUpdating card sort orders...")
