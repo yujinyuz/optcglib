@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-export interface PriceEntry { cid: string; rarity: string; name: string; h: [string, number][] }
+export interface PriceEntry { cid: string; rarity: string; name: string; name_en?: string; h: [string, number][] }
 export interface PriceData { updated: string; cards: Record<string, PriceEntry[]> }
 
 // Fetched once and shared by every view; failures just hide prices

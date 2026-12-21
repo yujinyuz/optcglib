@@ -10,11 +10,13 @@ appended when it differs from the last one recorded for that printing.
 """
 
 import argparse
+import calendar
 import json
 import re
 import sqlite3
 import sys
 import time
+import unicodedata
 import urllib.request
 from html import unescape
 from datetime import date
@@ -32,6 +34,48 @@ VER_RE = re.compile(r'value="([^"]+)" class="cart_ver"')
 CID_RE = re.compile(r'value="(\d+)" class="cart_cid"')
 # Every set page's set dropdown; promo pages carry reprints/parallels (e.g. OP15-075 parallel on promo-op20)
 PROMO_RE = re.compile(r'value="(promo-[a-z0-9-]+)"')
+
+# Phrases in the bracketed part of listing names; combined labels are translated piece by piece
+PHRASES = {
+    "パラレル": "Parallel", "スーパーパラレル": "Super Parallel", "特別パラレル": "Special Parallel",
+    "描き下ろしパラレル": "New Art Parallel", "金パラレル": "Gold Parallel", "銀パラレル": "Silver Parallel",
+    "レッド": "Red", "海賊団": "Pirate Crew", "神の騎士団": "Holy Knights", "オーバーフレーム": "Over-frame",
+    "箔押し": "Foil Stamped", "ラメフォイル": "Glitter Foil", "海賊旗フォイル": "Jolly Roger Foil",
+    "ホロ": "Holo", "ホロあり": "Holo", "ホロなし": "Non-Holo", "刻印あり": "Stamped", "刻印なし": "No Stamp",
+    "サイン入り": "Signed", "左側": "Left", "中央": "Center", "右側": "Right",
+    "イラスト修正前版": "Original Art", "イラスト修正版": "Corrected Art",
+    "テキスト修正前版": "Original Text", "テキスト修正後版": "Corrected Text",
+    "エラッタ前": "Pre-errata", "エラッタ後": "Post-errata", "日本語版": "Japanese ver.",
+    "プロモーションパック": "Promotion Pack", "プロモーションカードセット": "Promotion Card Set",
+    "スタンダードバトルパック": "Standard Battle Pack", "プレミアムカードコレクション": "Premium Card Collection",
+    "ベストセレクション": "Best Selection", "リーダーコレクション": "Leader Collection",
+    "リミテッドカードコレクション": "Limited Card Collection", "リミテッドエディション": "Limited Edition",
+    "デラックスエディション": "Deluxe Edition", "ガールズエディション": "Girls Edition",
+    "25周年エディション": "25th Anniversary Edition", "ストレージボックスセット": "Storage Box Set",
+    "スタートデッキ": "Starter Deck", "エース&サボ&ルフィ": "Ace & Sabo & Luffy", "オフィシャル": "Official",
+    "プレイマット": "Playmat", "カードセット": "Card Set", "サウンドローダー": "Sound Loader",
+    "フラッグシップバトル": "Flagship Battle", "チャンピオンシップ": "Championship", "セット": "Set",
+    "エクストラグランドバトル": "Extra Grand Battle", "8パックバトル": "8-Pack Battle",
+    "フレンドタッグ": "Friend Tag", "交流会": "Meetup", "開催": "", "記念品": "Commemorative", "記念": "Commemorative",
+    "優勝記念品": "Winner Prize", "ベスト8記念品": "Top 8 Prize", "来場": "Visitor",
+    "来場者特典": "Visitor Bonus", "入場者プレゼント": "Theater Gift", "購入者特典": "Purchase Bonus",
+    "3周年!ワンピースカードトレジャーキャンペーン": "3rd Anniversary Treasure Campaign",
+    "4周年!四皇トレジャーゲットキャンペーン": "4th Anniversary Four Emperors Treasure Campaign",
+    "始めようキャンペーン": "Let's Start Campaign", "タイアップ": "Tie-up", "ゲット": "Get", "キャンペーン": "Campaign",
+    "コラボ": "Collab", "セブンイレブン": "7-Eleven", "ラウンドワン": "Round1", "モスバーガー": "MOS Burger",
+    "一番くじ": "Ichiban Kuji", "Vジャンプ": "V Jump", "最強ジャンプ": "Saikyo Jump",
+    "週刊少年ジャンプ": "Weekly Shonen Jump", "ジャンプ": "Jump", "ワンピース・マガジン": "ONE PIECE magazine",
+    "付録": "Insert", "応募者全員サービス": "Mail-in", "応募者全員大サービス": "Mail-in",
+    "ウタ": "Uta", "ネフェルタリ・ビビ": "Nefeltari Vivi", "バロックワークス": "Baroque Works", "麦わらの一味": "Straw Hat Crew",
+}
+# Longest first, so スーパーパラレル wins over パラレル
+PHRASE_RE = re.compile("|".join(map(re.escape, sorted(PHRASES, key=len, reverse=True))))
+# Character aliases, already part of the English card name: Mr.2.Bon.Kurei(Bentham)
+ALIASES = {
+    "ベンサム", "ギャルディーノ", "ダズ・ボーネス", "ミキータ", "ザラ", "ジェム", "マリアンヌ", "ドロフィー", "ベーブ", "ニョン婆", "茶ひげ",
+}
+MONTH_RE = re.compile(r"(?:(\d{4})年)?(1[0-2]|[1-9])月((?:特大)?号)?")
+JAPANESE_RE = re.compile(r"[ぁ-ヿ一-鿿]")
 
 
 def set_slugs(db_path: str) -> list[str]:
@@ -73,6 +117,43 @@ def merge(data: dict, scraped: list[dict], today: str) -> dict:
             entry["h"].append([today, s["price"]])
     data["updated"] = today
     return data
+
+
+def translate_label(label: str) -> str:
+    def month(m: re.Match) -> str:
+        return " ".join(filter(None, ("", calendar.month_abbr[int(m[2])], m[1], m[3] and "issue", " ")))
+
+    label = MONTH_RE.sub(month, label)
+    label = re.sub(r"(\d{4})年", r"\1 ", label)
+    label = re.sub(r"(\d+)号", r" #\1 ", label)
+    label = PHRASE_RE.sub(lambda m: f" {PHRASES[m[0]]} ", label)
+    return re.sub(r" -$", "-", " ".join(label.split()))
+
+
+def japanese_name(name: str) -> str:
+    return unicodedata.normalize("NFKC", name).split("(")[0].strip()  # full-width brackets and letters
+
+
+def english_name(name: str, card_name: str | None) -> str:
+    """ボア・ハンコック(パラレル) -> Boa Hancock (Parallel). Unknown parts stay Japanese."""
+    found = re.findall(r"\(([^()]*)\)", unicodedata.normalize("NFKC", name))
+    labels = [translate_label(l) for l in found if l not in ALIASES]
+    return " ".join([card_name or japanese_name(name), *(f"({l})" for l in labels)])
+
+
+def add_english_names(data: dict, db_path: str) -> None:
+    conn = sqlite3.connect(db_path)
+    # Some promos only have a Japanese name in the DB; borrow it from another card of the same character
+    names = {i: n for i, n in conn.execute("SELECT id, name FROM cards") if not JAPANESE_RE.search(n)}
+    by_japanese = {japanese_name(e["name"]): names[b] for b, entries in data["cards"].items() if b in names for e in entries}
+    untranslated = set()
+    for base_id, entries in data["cards"].items():
+        for e in entries:
+            e["name_en"] = english_name(e["name"], names.get(base_id) or by_japanese.get(japanese_name(e["name"])))
+            if JAPANESE_RE.search(e["name_en"]):
+                untranslated.add(f"{base_id} {e['name_en']}")
+    for name in sorted(untranslated):
+        print(f"  untranslated: {name}", file=sys.stderr)
 
 
 def fetch(slug: str) -> str:
@@ -126,6 +207,7 @@ def main():
     data = json.loads(out.read_text()) if out.exists() else {}
     before = {e["cid"]: e["h"][-1][1] for entries in data.get("cards", {}).values() for e in entries if e["h"]}
     merge(data, scraped, date.today().isoformat())
+    add_english_names(data, args.db)
 
     new = [s for s in scraped if s["cid"] not in before]
     changed = [s for s in scraped if s["cid"] in before and before[s["cid"]] != s["price"]]

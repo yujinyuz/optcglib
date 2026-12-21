@@ -200,7 +200,7 @@ export default function DeckPage() {
         aria-label={`Price for ${cards[e.id]?.name ?? e.id}`}
         className="w-full text-base sm:text-xs tabular-nums rounded py-0.5 text-slate-600 dark:text-[#94a3b8] bg-white dark:bg-[#1a1d2e] border border-slate-200 dark:border-[#2e303a]"
       >
-        {printings.map((p) => <option key={p.cid} value={p.cid}>{yen.format(latestPrice(p))} · {p.rarity} · {p.name}</option>)}
+        {printings.map((p) => <option key={p.cid} value={p.cid}>{yen.format(latestPrice(p))} · {p.rarity} · {p.name_en ?? p.name}</option>)}
       </select>
     )
     return (

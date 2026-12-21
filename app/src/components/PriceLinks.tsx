@@ -41,7 +41,7 @@ function PriceRows({ baseId }: { baseId: string }) {
           const row = (
             <>
               <span className="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-slate-100 dark:bg-[#1a1d2e] text-slate-600 dark:text-[#94a3b8] shrink-0">{e.rarity}</span>
-              <span className="truncate text-slate-500 dark:text-[#94a3b8] text-xs min-w-0 flex-1">{e.name}</span>
+              <span className="truncate text-slate-500 dark:text-[#94a3b8] text-xs min-w-0 flex-1">{e.name_en ?? e.name}</span>
               <Sparkline points={prices} />
               <Change value={change} />
               <span className="font-semibold tabular-nums text-slate-900 dark:text-white shrink-0">{yen.format(last)}</span>

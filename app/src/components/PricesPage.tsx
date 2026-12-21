@@ -21,7 +21,7 @@ export default function PricesPage() {
   const changes = byDate.get(date) ?? []
   const up = changes.filter((c) => c.to > c.from).length
 
-  // Card for each printing: English name and art from the card DB
+  // Card for each printing: art from the card DB
   const [cards, setCards] = useState<Record<string, Card | null>>({})
   useEffect(() => {
     let cancelled = false
@@ -30,7 +30,7 @@ export default function PricesPage() {
       (isParallel(entry) && await getCardById(`${baseId}_p1`, undefined, imageLanguage)) || getCardById(baseId, undefined, imageLanguage)
     Promise.all((byDate.get(date) ?? []).map(async (c) => [c.entry.cid, await load(c)] as const))
       .then((pairs) => { if (!cancelled) setCards(Object.fromEntries(pairs)) })
-      .catch(() => {}) // the Japanese names still show
+      .catch(() => {}) // the names still show
     return () => { cancelled = true }
   }, [byDate, date, imageLanguage])
 
@@ -76,8 +76,7 @@ export default function PricesPage() {
                 )}
                 <span className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-2">
                   <span className="block shrink-0 font-mono text-xs text-slate-500 dark:text-[#94a3b8]">{baseId} {entry.rarity}</span>
-                  {card && <span className="block truncate text-slate-900 dark:text-white">{card.name}</span>}
-                  <span className="block truncate text-xs text-slate-500 dark:text-[#94a3b8]">{entry.name}</span>
+                  <span className="block truncate text-slate-900 dark:text-white">{entry.name_en ?? entry.name}</span>
                 </span>
                 <span className="shrink-0 text-right tabular-nums text-slate-500 dark:text-[#94a3b8]">
                   {yen.format(from)} → <span className="block sm:inline font-semibold text-slate-900 dark:text-white">{yen.format(to)}</span>
