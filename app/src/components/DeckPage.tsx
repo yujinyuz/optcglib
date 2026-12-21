@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { getCardById, getCardVariants, queryCards } from '../db'
 import { getNextArt } from '../lib/art'
 import { useAppStore } from '../store'
-import { latestPrice, printingFor, usePrices, yen, type ArtVariant } from '../lib/prices'
+import { convert, CURRENCIES, formatMoney, latestPrice, parseRate, printingFor, usePrices, yen, type ArtVariant, type Currency } from '../lib/prices'
 import { baseOf, exportDeckList, fitGrid, formatDeckList, parseDeckList, type DeckEntry } from '../lib/deck'
 import type { Card } from '../types'
 import { getExternalImageUrl } from '../utils'
@@ -12,9 +12,26 @@ import CardCard from './CardCard'
 const STORAGE_KEY = 'optcg-deck'
 const VIEW_KEY = 'optcg-deck-view'
 const PRICES_KEY = 'optcg-deck-prices'
+const CURRENCY_KEY = 'optcg-deck-currency'
+const RATES_KEY = 'optcg-deck-rates'
+const ROUND_KEY = 'optcg-deck-round'
+
+const loadCurrency = (): Currency => {
+  const saved = localStorage.getItem(CURRENCY_KEY)
+  return saved && Object.hasOwn(CURRENCIES, saved) ? (saved as Currency) : 'JPY'
+}
+const loadRates = (): Partial<Record<Currency, string>> => {
+  try {
+    return JSON.parse(localStorage.getItem(RATES_KEY) ?? '{}') ?? {}
+  } catch {
+    return {}
+  }
+}
 
 const button = 'px-3 py-1.5 text-sm font-medium rounded-lg border border-slate-200 dark:border-[#2e303a] hover:bg-slate-100 dark:hover:bg-[#1a1d2e] disabled:opacity-40'
 const stepButton = 'w-8 h-8 rounded-lg text-lg leading-none font-bold bg-slate-100 dark:bg-[#25283a] hover:bg-slate-200 dark:hover:bg-[#2e303a] active:scale-95'
+
+const field = 'text-base sm:text-sm rounded-lg px-2 py-1.5 bg-white dark:bg-[#1a1d2e] border border-slate-200 dark:border-[#2e303a]'
 
 /** Deck builder: search to add cards, -/+ to adjust, share via URL (?list=...) or import from clipboard. */
 export default function DeckPage() {
@@ -35,6 +52,14 @@ export default function DeckPage() {
 
   const [showPrices, setShowPrices] = useState(() => localStorage.getItem(PRICES_KEY) === '1')
   const prices = usePrices()
+  const [currency, setCurrency] = useState(loadCurrency)
+  const [rates, setRates] = useState(loadRates) // as typed, one per currency
+  const [round, setRound] = useState(() => localStorage.getItem(ROUND_KEY) === '1')
+  const rateText = rates[currency] ?? ''
+  const rate = currency === 'JPY' ? undefined : parseRate(rateText)
+  const toLocal = (amount: number) => (rate ? convert(amount, rate, round) : amount)
+  const format = (amount: number) => formatMoney(amount, rate ? currency : 'JPY')
+  const show = (amount: number) => format(toLocal(amount))
 
   const text = formatDeckList(entries)
   const total = entries.reduce((sum, e) => sum + e.count, 0)
@@ -45,6 +70,8 @@ export default function DeckPage() {
     return printing && latestPrice(printing)
   }
   const deckPrice = entries.reduce((sum, e) => sum + (priceOf(e) ?? 0) * e.count, 0)
+  // Convert per copy, so the card prices shown add up to the total
+  const localDeckPrice = entries.reduce((sum, e) => sum + toLocal(priceOf(e) ?? 0) * e.count, 0)
   const unpriced = entries.filter((e) => priceOf(e) === undefined).reduce((sum, e) => sum + e.count, 0)
   const missing = entries.filter((e) => cards[e.id] === null).map((e) => e.id)
 
@@ -200,12 +227,12 @@ export default function DeckPage() {
         aria-label={`Price for ${cards[e.id]?.name ?? e.id}`}
         className="w-full text-base sm:text-xs tabular-nums rounded py-0.5 text-slate-600 dark:text-[#94a3b8] bg-white dark:bg-[#1a1d2e] border border-slate-200 dark:border-[#2e303a]"
       >
-        {printings.map((p) => <option key={p.cid} value={p.cid}>{yen.format(latestPrice(p))} · {p.rarity} · {p.name_en ?? p.name}</option>)}
+        {printings.map((p) => <option key={p.cid} value={p.cid}>{show(latestPrice(p))} · {p.rarity} · {p.name_en ?? p.name}</option>)}
       </select>
     )
     return (
       <div className="text-center text-xs tabular-nums text-slate-600 dark:text-[#94a3b8]">
-        {price === undefined ? 'No price' : <>{yen.format(price)}{e.count > 1 && <span className="text-slate-400 dark:text-[#64748b]"> ×{e.count}</span>}</>}
+        {price === undefined ? 'No price' : <>{show(price)}{e.count > 1 && <span className="text-slate-400 dark:text-[#64748b]"> ×{e.count}</span>}</>}
       </div>
     )
   }
@@ -213,6 +240,22 @@ export default function DeckPage() {
   const togglePrices = () => {
     setShowPrices(!showPrices)
     localStorage.setItem(PRICES_KEY, showPrices ? '0' : '1')
+  }
+
+  const pickCurrency = (c: Currency) => {
+    setCurrency(c)
+    localStorage.setItem(CURRENCY_KEY, c)
+  }
+
+  const changeRate = (value: string) => {
+    const next = { ...rates, [currency]: value }
+    setRates(next)
+    localStorage.setItem(RATES_KEY, JSON.stringify(next))
+  }
+
+  const toggleRound = () => {
+    setRound(!round)
+    localStorage.setItem(ROUND_KEY, round ? '0' : '1')
   }
 
   const tile = (e: DeckEntry, card: Card) => (
@@ -231,11 +274,25 @@ export default function DeckPage() {
   if (shot) {
     const shown = entries.filter((e) => cards[e.id])
     const withPrice = showPrices && !!prices
-    // 8px padding each side, 6px gap, 18px per text line (number, price): grow cards until the whole deck just fits the screen
-    const { cols, size } = fitGrid(shown.length, viewport.w - 16, viewport.h - 16, 6, withPrice ? 34 : 18)
+    // 8px padding each side, 6px gap, up to 3 text lines (number, price, subtotal): grow cards until the whole deck just fits the screen
+    // The price summary takes 48px (two 20px lines and an 8px gap)
+    const { cols, size } = fitGrid(shown.length, viewport.w - 16, viewport.h - 16 - (withPrice ? 48 : 0), 6, withPrice ? 50 : 18)
     return (
     <div className="fixed inset-0 z-50 overflow-y-auto p-2 flex bg-slate-50 dark:bg-[#0f1117]" onClick={() => setShot(false)}>
-      <div className="m-auto grid gap-1.5" style={{ gridTemplateColumns: `repeat(${cols}, ${size}px)` }}>
+      <div className="m-auto min-w-80">
+        {withPrice && (
+          <div className="mb-2 h-10 text-xs leading-5 tabular-nums text-slate-600 dark:text-[#94a3b8]">
+            <div className="flex justify-between text-base leading-5 font-bold text-slate-900 dark:text-white">
+              <span>{total} cards</span>
+              <span>{format(localDeckPrice)}</span>
+            </div>
+            <div className="flex justify-between">
+              <span>{rate && `¥1 = ${rate} ${currency} · `}Yuyu-Tei {prices.updated}</span>
+              {unpriced > 0 && <span className="text-amber-700 dark:text-amber-300">{unpriced} without price</span>}
+            </div>
+          </div>
+        )}
+        <div className="grid justify-center gap-1.5" style={{ gridTemplateColumns: `repeat(${cols}, ${size}px)` }}>
         {shown.map((e) => (
           <div key={e.id}>
             <div className="relative aspect-[5/7] rounded-lg overflow-hidden bg-slate-100 dark:bg-[#1a1d2e]">
@@ -243,12 +300,18 @@ export default function DeckPage() {
             </div>
             <div className="mt-0.5 h-4 text-center font-mono text-xs leading-4 truncate text-slate-600 dark:text-[#94a3b8]">{baseOf(e.id)}</div>
             {withPrice && (
-              <div className="h-4 text-center text-xs leading-4 truncate tabular-nums text-slate-600 dark:text-[#94a3b8]">
-                {priceOf(e) === undefined ? '—' : yen.format(priceOf(e)!)}
+              <div className="h-8 text-center text-xs leading-4 tracking-tight tabular-nums text-slate-600 dark:text-[#94a3b8]">
+                {priceOf(e) === undefined ? '—' : (
+                  <div className="truncate font-bold text-slate-900 dark:text-white">{show(priceOf(e)!)}</div>
+                )}
+                {priceOf(e) !== undefined && e.count > 1 && (
+                  <div className="truncate text-[10px] sm:text-xs leading-4 sm:leading-4">{format(toLocal(priceOf(e)!) * e.count)} all</div>
+                )}
               </div>
             )}
           </div>
         ))}
+        </div>
       </div>
     </div>
     )
@@ -300,12 +363,44 @@ export default function DeckPage() {
         <button className={button} aria-pressed={showPrices} disabled={!prices} onClick={togglePrices}>
           {showPrices ? 'Hide prices' : 'Show prices'}
         </button>
+        {showPrices && prices && (
+          <select className={field} value={currency} onChange={(e) => pickCurrency(e.target.value as Currency)} aria-label="Currency">
+            {['JPY', ...Object.keys(CURRENCIES)].map((c) => <option key={c}>{c}</option>)}
+          </select>
+        )}
+        {showPrices && prices && currency !== 'JPY' && (
+          <>
+            <label className="inline-flex items-center gap-1.5 text-sm text-slate-600 dark:text-[#94a3b8]">
+              Rate ¥1 =
+              <input
+                type="text"
+                inputMode="decimal"
+                autoComplete="off"
+                list={currency === 'PHP' ? 'php-rates' : undefined}
+                value={rateText}
+                onChange={(e) => changeRate(e.target.value)}
+                onFocus={(e) => e.target.select()}
+                aria-invalid={rateText.trim() !== '' && !rate}
+                placeholder={currency === 'PHP' ? '0.4' : 'rate'}
+                className={`${field} w-20 tabular-nums aria-invalid:border-red-500`}
+              />
+            </label>
+            <datalist id="php-rates">
+              {['0.2', '0.25', '0.3', '0.4'].map((r) => <option key={r} value={r} />)}
+            </datalist>
+            <label className="inline-flex items-center gap-1.5 text-sm text-slate-600 dark:text-[#94a3b8]">
+              <input type="checkbox" checked={round} onChange={toggleRound} />
+              Round off
+            </label>
+          </>
+        )}
         <button className={button} disabled={!withAlts.length} onClick={toggleAlts}>
           {anyBase || !withAlts.length ? 'Use alt arts' : 'Use base arts'}
         </button>
         {showPrices && prices && entries.length > 0 && (
           <span className="text-sm text-slate-600 dark:text-[#94a3b8]" title={`Yuyu-Tei price of the printing selected on each card (best guess unless you pick one), as of ${prices.updated}`}>
-            <span className="font-medium text-slate-900 dark:text-white tabular-nums">{yen.format(deckPrice)}</span> total
+            <span className="font-medium text-slate-900 dark:text-white tabular-nums">{format(localDeckPrice)}</span> total
+            {rate && <span className="tabular-nums"> ({yen.format(deckPrice)})</span>}
             {unpriced > 0 && <span className="text-amber-700 dark:text-amber-300"> ({unpriced} without price)</span>}
             <span className="text-xs text-slate-400 dark:text-[#64748b]"> · Yuyu-Tei, {prices.updated}</span>
           </span>

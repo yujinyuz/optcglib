@@ -16,6 +16,28 @@ export function usePrices() {
 
 export const yen = new Intl.NumberFormat('ja-JP', { style: 'currency', currency: 'JPY' })
 
+/** Currencies yen can be converted to, with the locale that formats each one. */
+export const CURRENCIES = { PHP: 'en-PH', HKD: 'en-HK', MYR: 'ms-MY', IDR: 'id-ID', SGD: 'en-SG' }
+export type Currency = keyof typeof CURRENCIES | 'JPY'
+
+/** The typed yen multiplier, or undefined unless it's a positive number. */
+export function parseRate(text: string) {
+  const rate = Number(text)
+  return rate > 0 && Number.isFinite(rate) ? rate : undefined
+}
+
+/** Yen times the rate, to 2 decimals or to the nearest whole unit. */
+export function convert(amount: number, rate: number, round: boolean) {
+  const unit = round ? 1 : 100
+  return Math.round(+(amount * rate * unit).toFixed(6)) / unit // toFixed: 50 * 0.29 is 14.499999999999998
+}
+
+export function formatMoney(amount: number, currency: Currency) {
+  if (currency === 'JPY') return yen.format(amount)
+  // IDR defaults to 0 decimals, which would hide what "round off" does
+  return new Intl.NumberFormat(CURRENCIES[currency], { style: 'currency', currency, minimumFractionDigits: 2, trailingZeroDisplay: 'stripIfInteger' }).format(amount)
+}
+
 // Promo-page parallels keep the plain rarity (UC) and only say パラレル in the name
 export const isParallel = (e: PriceEntry) => e.rarity.startsWith('P-') || e.name.includes('パラレル')
 
