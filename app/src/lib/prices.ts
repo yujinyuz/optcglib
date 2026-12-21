@@ -19,17 +19,51 @@ export const yen = new Intl.NumberFormat('ja-JP', { style: 'currency', currency:
 // Promo-page parallels keep the plain rarity (UC) and only say パラレル in the name
 export const isParallel = (e: PriceEntry) => e.rarity.startsWith('P-') || e.name.includes('パラレル')
 
+/** The parts of a getCardVariants() row needed to match an art to a listing. */
+export interface ArtVariant { card: { id: string; rarity: string }; packs: { title: string }[] }
+
+export const latestPrice = (e: PriceEntry) => e.h[e.h.length - 1][1]
+
+const cheapest = (entries: PriceEntry[]): PriceEntry | undefined =>
+  entries.reduce<PriceEntry | undefined>((min, e) => (min && latestPrice(min) <= latestPrice(e) ? min : e), undefined)
+
+const byNumber = new Intl.Collator('en', { numeric: true }).compare
+const isAlt = (id: string) => /_P/i.test(id) // _R ids are reprints of the regular art
+/** Listing prefixes for the art's packs: "... [EB-01]" -> eb01. Empty for promos. */
+const setsOf = (v: ArtVariant) =>
+  v.packs.flatMap((p) => [...p.title.matchAll(/(OP|EB|ST|PRB)-?(\d\d)/g)].map((m) => (m[1] + m[2]).toLowerCase()))
+
 /**
- * Cheapest current Yuyu-tei price for a card id. Alt-art ids (OP01-120_P1) use the
- * parallel ("P-…") printings; base ids use the regular ones. Falls back to any printing.
+ * Yuyu-tei listing for a card art: the picked one (`cid`), else a best guess, since nothing links
+ * the two. Guesses by SP rarity, then the art's set, then parallel or not; arts sharing a set are
+ * matched in order (_P1 = first parallel listed). Without `variants` it's the cheapest of the same kind.
  */
-export function cheapestPrice(data: PriceData | null, id: string): number | undefined {
-  const [baseId, variant] = id.toUpperCase().split('_')
-  const entries = data?.cards[baseId] ?? []
-  const matching = entries.filter((e) => isParallel(e) === Boolean(variant))
-  // shortcut: picks the cheapest parallel, can't tell _P1 from _P2; map by Yuyu-tei name if that matters
-  const latest = (matching.length ? matching : entries).map((e) => e.h[e.h.length - 1][1])
-  return latest.length ? Math.min(...latest) : undefined
+export function printingFor(data: PriceData | null, id: string, variants: ArtVariant[] = [], cid?: string): PriceEntry | undefined {
+  const artId = id.toUpperCase()
+  const all = data?.cards[artId.split('_')[0]] ?? []
+  const picked = cid && all.find((e) => e.cid === cid)
+  if (picked) return picked
+
+  const sameKind = (entries: PriceEntry[]) => {
+    const kind = entries.filter((e) => isParallel(e) === isAlt(artId))
+    return kind.length ? kind : entries
+  }
+  const art = variants.find((v) => v.card.id.toUpperCase() === artId)
+  if (!art) return cheapest(sameKind(all))
+
+  const isSP = art.card.rarity === 'Special'
+  const sameSP = all.filter((e) => (e.rarity === 'SP') === isSP)
+  const pool = sameSP.length ? sameSP : all
+  const sets = setsOf(art)
+  const inSet = sameKind(pool.filter((e) => (sets.length ? sets.includes(e.cid.split('/')[0]) : e.cid.startsWith('promo-'))))
+  if (!sets.length || !inSet.length) return cheapest(inSet.length ? inSet : sameKind(pool))
+
+  const siblings = variants
+    .filter((v) => isAlt(v.card.id) === isAlt(artId) && (v.card.rarity === 'Special') === isSP && setsOf(v).some((s) => sets.includes(s)))
+    .map((v) => v.card.id.toUpperCase())
+    .sort(byNumber)
+  inSet.sort((a, b) => byNumber(a.cid, b.cid))
+  return inSet[Math.min(siblings.indexOf(artId), inSet.length - 1)]
 }
 
 /** Percent change, 0 when there is no earlier price. */

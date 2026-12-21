@@ -1,9 +1,14 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { cheapestPrice, priceChanges } from '../src/lib/prices.ts'
+import { latestPrice, priceChanges, printingFor, type PriceData } from '../src/lib/prices.ts'
 
 const entry = (rarity: string, price: number) => ({ cid: `${rarity}${price}`, rarity, name: '', h: [['2026-01-01', 1], ['2026-02-01', price]] as [string, number][] })
 const data = { updated: '2026-02-01', cards: { 'OP01-120': [entry('SEC', 320), entry('SEC', 220), entry('P-SEC', 3980), entry('P-SEC', 500)], 'ST01-001': [entry('L', 50)] } }
+
+const cheapestPrice = (d: PriceData | null, id: string) => {
+  const printing = printingFor(d, id)
+  return printing && latestPrice(printing)
+}
 
 test('base id uses the cheapest regular printing, latest price', () => {
   assert.equal(cheapestPrice(data, 'OP01-120'), 220)
@@ -25,6 +30,32 @@ test('falls back to any printing, undefined when unknown', () => {
   assert.equal(cheapestPrice(data, 'ST01-001_P1'), 50)
   assert.equal(cheapestPrice(data, 'XX01-001'), undefined)
   assert.equal(cheapestPrice(null, 'OP01-120'), undefined)
+})
+
+test('guesses the listing from the art\'s set, order and rarity; a pick wins', () => {
+  const listing = (cid: string, rarity: string, price: number, name = '') => ({ cid, rarity, name, h: [['2026-01-01', price]] as [string, number][] })
+  const art = (id: string, title: string, rarity = 'SuperRare') => ({ card: { id, rarity }, packs: [{ title }] })
+  const d = { updated: '', cards: { 'EB01-006': [
+    listing('eb01/10010', 'P-SR', 198000), listing('eb01/10009', 'P-SR', 2480), listing('eb01/10008', 'SR', 500),
+    listing('promo-eb10/10006', 'SR', 320, '(パラレル)'), listing('prb02/10176', 'SP', 29800, '(パラレル)'),
+    listing('prb02/10050', 'SR', 600), listing('st18/10006', 'SR', 780),
+  ] } }
+  const variants = [
+    art('EB01-006', 'EXTRA BOOSTER [EB-01]'), art('EB01-006_p1', 'EXTRA BOOSTER [EB-01]'), art('EB01-006_p2', 'EXTRA BOOSTER [EB-01]'),
+    art('EB01-006_p3', 'Promotion card'), art('EB01-006_p4', 'PREMIUM BOOSTER [PRB-02]', 'Special'),
+    art('EB01-006_p5', 'STARTER DECK [ST-18]'), art('EB01-006_p6', 'BOOSTER PACK [OP-09]'), art('EB01-006_r1', 'PREMIUM BOOSTER [PRB-02]'),
+  ]
+  const guess = (suffix: string, cid?: string) => printingFor(d, `EB01-006${suffix}`, variants, cid)?.cid
+  assert.equal(guess(''), 'eb01/10008')
+  assert.equal(guess('_P1'), 'eb01/10009')
+  assert.equal(guess('_P2'), 'eb01/10010')
+  assert.equal(guess('_P3'), 'promo-eb10/10006')
+  assert.equal(guess('_P4'), 'prb02/10176')
+  assert.equal(guess('_P5'), 'st18/10006') // only a regular listing in that set
+  assert.equal(guess('_P6'), 'promo-eb10/10006') // set not listed: cheapest parallel
+  assert.equal(guess('_R1'), 'prb02/10050')
+  assert.equal(guess('_P1', 'eb01/10010'), 'eb01/10010')
+  assert.equal(guess('_P1', 'gone/1'), 'eb01/10009')
 })
 
 test('priceChanges groups by date, newest first, biggest yen move first', () => {

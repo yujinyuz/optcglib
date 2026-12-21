@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { getCardById, queryCards } from '../db'
+import { getCardById, getCardVariants, queryCards } from '../db'
 import { getNextArt } from '../lib/art'
 import { useAppStore } from '../store'
-import { cheapestPrice, usePrices, yen } from '../lib/prices'
+import { latestPrice, printingFor, usePrices, yen, type ArtVariant } from '../lib/prices'
 import { baseOf, exportDeckList, fitGrid, formatDeckList, parseDeckList, type DeckEntry } from '../lib/deck'
 import type { Card } from '../types'
 import { getExternalImageUrl } from '../utils'
@@ -38,7 +38,12 @@ export default function DeckPage() {
 
   const text = formatDeckList(entries)
   const total = entries.reduce((sum, e) => sum + e.count, 0)
-  const priceOf = (e: DeckEntry) => cheapestPrice(prices, e.id)
+  const [variants, setVariants] = useState<Record<string, ArtVariant[]>>({})
+  const printingOf = (e: DeckEntry) => printingFor(prices, e.id, variants[baseOf(e.id)], e.cid)
+  const priceOf = (e: DeckEntry) => {
+    const printing = printingOf(e)
+    return printing && latestPrice(printing)
+  }
   const deckPrice = entries.reduce((sum, e) => sum + (priceOf(e) ?? 0) * e.count, 0)
   const unpriced = entries.filter((e) => priceOf(e) === undefined).reduce((sum, e) => sum + e.count, 0)
   const missing = entries.filter((e) => cards[e.id] === null).map((e) => e.id)
@@ -66,6 +71,17 @@ export default function DeckPage() {
       .then((pairs) => { if (!cancelled) setCards((prev) => ({ ...prev, ...Object.fromEntries(pairs) })) })
     return () => { cancelled = true }
   }, [entries, cards, preferredLanguage, imageLanguage])
+
+  // Every art's rarity and packs, to guess which listing matches the art shown
+  useEffect(() => {
+    if (!showPrices) return
+    const ids = [...new Set(entries.map((e) => baseOf(e.id)))].filter((id) => !(id in variants))
+    if (!ids.length) return
+    let cancelled = false
+    Promise.all(ids.map((id) => getCardVariants(id).then((r) => [id, r.variants] as const)))
+      .then((pairs) => { if (!cancelled) setVariants((prev) => ({ ...prev, ...Object.fromEntries(pairs) })) })
+    return () => { cancelled = true }
+  }, [entries, variants, showPrices])
 
   useEffect(() => {
     if (!query.trim()) return
@@ -123,7 +139,7 @@ export default function DeckPage() {
     if (!next) return
     const id = next.id.toUpperCase()
     setCards((prev) => ({ ...prev, [id]: next }))
-    setEntries((prev) => prev.map((e) => (e.id === entry.id ? { ...e, id } : e)))
+    setEntries((prev) => prev.map((e) => (e.id === entry.id ? { count: e.count, id } : e)))
   }
 
   // Every card with alt art goes to its first alt; if they're all on alts already, back to base
@@ -134,7 +150,7 @@ export default function DeckPage() {
       [e.id, anyBase ? await getNextArt(cards[e.id]!, preferredLanguage, imageLanguage) : await getCardById(baseOf(e.id), preferredLanguage, imageLanguage)] as const))
     const next = new Map(swaps.flatMap(([from, card]) => (card ? [[from, card] as const] : [])))
     setCards((prev) => ({ ...prev, ...Object.fromEntries([...next.values()].map((c) => [c.id.toUpperCase(), c])) }))
-    setEntries((prev) => prev.map((e) => (next.has(e.id) ? { ...e, id: next.get(e.id)!.id.toUpperCase() } : e)))
+    setEntries((prev) => prev.map((e) => (next.has(e.id) ? { count: e.count, id: next.get(e.id)!.id.toUpperCase() } : e)))
   }
 
   const importFromClipboard = async () => {
@@ -174,8 +190,20 @@ export default function DeckPage() {
   )
 
   const priceLabel = (e: DeckEntry) => {
+    if (!showPrices) return null
     const price = priceOf(e)
-    return showPrices && (
+    const printings = prices?.cards[baseOf(e.id)] ?? []
+    if (printings.length > 1) return (
+      <select
+        value={printingOf(e)?.cid}
+        onChange={(ev) => { const cid = ev.target.value; setEntries((prev) => prev.map((x) => (x.id === e.id ? { ...x, cid } : x))) }}
+        aria-label={`Price for ${cards[e.id]?.name ?? e.id}`}
+        className="w-full text-base sm:text-xs tabular-nums rounded py-0.5 text-slate-600 dark:text-[#94a3b8] bg-white dark:bg-[#1a1d2e] border border-slate-200 dark:border-[#2e303a]"
+      >
+        {printings.map((p) => <option key={p.cid} value={p.cid}>{yen.format(latestPrice(p))} · {p.rarity} · {p.name}</option>)}
+      </select>
+    )
+    return (
       <div className="text-center text-xs tabular-nums text-slate-600 dark:text-[#94a3b8]">
         {price === undefined ? 'No price' : <>{yen.format(price)}{e.count > 1 && <span className="text-slate-400 dark:text-[#64748b]"> ×{e.count}</span>}</>}
       </div>
@@ -276,7 +304,7 @@ export default function DeckPage() {
           {anyBase || !withAlts.length ? 'Use alt arts' : 'Use base arts'}
         </button>
         {showPrices && prices && entries.length > 0 && (
-          <span className="text-sm text-slate-600 dark:text-[#94a3b8]" title={`Cheapest Yuyu-Tei printing of each card (parallel price for alt arts), as of ${prices.updated}`}>
+          <span className="text-sm text-slate-600 dark:text-[#94a3b8]" title={`Yuyu-Tei price of the printing selected on each card (best guess unless you pick one), as of ${prices.updated}`}>
             <span className="font-medium text-slate-900 dark:text-white tabular-nums">{yen.format(deckPrice)}</span> total
             {unpriced > 0 && <span className="text-amber-700 dark:text-amber-300"> ({unpriced} without price)</span>}
             <span className="text-xs text-slate-400 dark:text-[#64748b]"> · Yuyu-Tei, {prices.updated}</span>

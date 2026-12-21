@@ -17,6 +17,15 @@ test('formatDeckList round-trips through parseDeckList', () => {
   assert.equal(formatDeckList(parseDeckList(text).entries), text);
 });
 
+test('a picked listing round-trips, survives merging, and is left out of the export', () => {
+  const text = '4xEB01-006_P1@promo-eb10/10006\n1xOP14-001';
+  const { entries } = parseDeckList(text);
+  assert.equal(entries[0].cid, 'promo-eb10/10006');
+  assert.equal(formatDeckList(entries), text);
+  assert.equal(exportDeckList(entries), '4xEB01-006\n1xOP14-001');
+  assert.deepEqual(parseDeckList('1xOP14-001\n1xOP14-001@op14/1\n1xOP14-001@op14/2').entries, [{ count: 3, id: 'OP14-001', cid: 'op14/1' }]);
+});
+
 test('exportDeckList strips alt-art suffixes and merges', () => {
   assert.equal(
     exportDeckList([{ count: 2, id: 'OP16-002_P1' }, { count: 1, id: 'OP14-001' }, { count: 2, id: 'OP16-002' }]),
