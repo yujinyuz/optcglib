@@ -36,7 +36,7 @@ Offline-first One Piece TCG card database browser. Vite + React 19 + TypeScript 
 | Dev server | `cd app && npm run dev` | Vite dev server |
 | Re-seed DB | `python3 seed.py --clean` | Creates `optcg.db` at root. English is the primary source; English-Asia fills gaps, Japanese adds translations and images. |
 | Copy DB to app | `cp optcg.db app/public/optcg.db` | Generates the browser DB after every re-seed; do not commit this copy. |
-| Update prices | `python3 scrape_prices.py [--sets op16]` | Scrapes Yuyu-tei set pages (3s apart) into `app/public/prices.json` (committed). A price point is appended only when it changed. Weekly in CI (`update-prices.yml`). |
+| Update prices | `python3 scrape_prices.py [--sets op16]` | Scrapes Yuyu-tei set pages (3s apart) into `app/public/prices.json` (committed). A price point is appended only when it changed. The app's `/prices` page lists the changes per scrape date. Run locally: Yuyu-tei blocks GitHub runners, so `update-prices.yml` is manual only. |
 | Lint | `cd app && npm run lint` | ESLint only. |
 | Test | `cd app && npm test` / `python3 -m unittest discover tests` | `node --test` (no deps): search parsing, deck, prices, and `tests/queries.test.ts` runs the real SQL against root `optcg.db`. unittest for `seed.py` and `scrape_prices.py`. |
 

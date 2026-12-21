@@ -6,6 +6,7 @@ import Layout from './components/Layout'
 import CardGrid from './components/CardGrid'
 import CardDetail from './components/CardDetail'
 import DeckPage from './components/DeckPage'
+import PricesPage from './components/PricesPage'
 import CardModal from './components/CardModal'
 import UpdateBanner from './components/UpdateBanner'
 
@@ -190,6 +191,7 @@ function App() {
             <Route path="/c/:id" element={<CardDetail />} />
             <Route path="/card/:id" element={<CardDetail />} />
             <Route path="/deck" element={<DeckPage />} />
+            <Route path="/prices" element={<PricesPage />} />
           </Route>
         </Routes>
         {selectedCard && (

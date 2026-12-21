@@ -29,3 +29,27 @@ export function cheapestPrice(data: PriceData | null, id: string): number | unde
   const latest = (matching.length ? matching : entries).map((e) => e.h[e.h.length - 1][1])
   return latest.length ? Math.min(...latest) : undefined
 }
+
+/** Percent change, 0 when there is no earlier price. */
+export function pct(now: number, before?: number) {
+  return before ? Math.round(((now - before) / before) * 100) : 0
+}
+
+export interface PriceChange { baseId: string; entry: PriceEntry; from: number; to: number }
+
+/** Every price change by scrape date, newest date first, biggest yen move first. A printing's first price is not a change. */
+export function priceChanges(data: PriceData): Map<string, PriceChange[]> {
+  const byDate = new Map<string, PriceChange[]>()
+  for (const [baseId, entries] of Object.entries(data.cards)) {
+    for (const entry of entries) {
+      entry.h.slice(1).forEach(([date, to], i) => {
+        const change = { baseId, entry, from: entry.h[i][1], to }
+        const list = byDate.get(date)
+        if (list) list.push(change)
+        else byDate.set(date, [change])
+      })
+    }
+  }
+  for (const list of byDate.values()) list.sort((a, b) => Math.abs(b.to - b.from) - Math.abs(a.to - a.from))
+  return new Map([...byDate].sort(([a], [b]) => b.localeCompare(a)))
+}

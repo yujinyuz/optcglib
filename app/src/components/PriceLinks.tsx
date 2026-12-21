@@ -1,4 +1,4 @@
-import { usePrices, yen } from '../lib/prices'
+import { pct, usePrices, yen } from '../lib/prices'
 
 interface PriceLinksProps {
   baseId: string
@@ -16,11 +16,7 @@ function Sparkline({ points }: { points: number[] }) {
   )
 }
 
-function pct(now: number, before?: number) {
-  return before ? Math.round(((now - before) / before) * 100) : 0
-}
-
-function Change({ value }: { value: number }) {
+export function Change({ value }: { value: number }) {
   if (value === 0) return null
   return (
     <span className={`text-xs font-semibold shrink-0 ${value > 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
