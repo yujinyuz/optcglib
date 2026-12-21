@@ -16,6 +16,9 @@ export function usePrices() {
 
 export const yen = new Intl.NumberFormat('ja-JP', { style: 'currency', currency: 'JPY' })
 
+// Promo-page parallels keep the plain rarity (UC) and only say パラレル in the name
+export const isParallel = (e: PriceEntry) => e.rarity.startsWith('P-') || e.name.includes('パラレル')
+
 /**
  * Cheapest current Yuyu-tei price for a card id. Alt-art ids (OP01-120_P1) use the
  * parallel ("P-…") printings; base ids use the regular ones. Falls back to any printing.
@@ -23,8 +26,7 @@ export const yen = new Intl.NumberFormat('ja-JP', { style: 'currency', currency:
 export function cheapestPrice(data: PriceData | null, id: string): number | undefined {
   const [baseId, variant] = id.toUpperCase().split('_')
   const entries = data?.cards[baseId] ?? []
-  // Promo-page parallels keep the plain rarity (UC) and only say パラレル in the name
-  const matching = entries.filter((e) => (e.rarity.startsWith('P-') || e.name.includes('パラレル')) === Boolean(variant))
+  const matching = entries.filter((e) => isParallel(e) === Boolean(variant))
   // shortcut: picks the cheapest parallel, can't tell _P1 from _P2; map by Yuyu-tei name if that matters
   const latest = (matching.length ? matching : entries).map((e) => e.h[e.h.length - 1][1])
   return latest.length ? Math.min(...latest) : undefined

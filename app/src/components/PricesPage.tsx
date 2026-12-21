@@ -1,15 +1,18 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getCardById } from '../db'
-import { pct, priceChanges, usePrices, yen } from '../lib/prices'
+import { isParallel, pct, priceChanges, usePrices, yen, type PriceChange } from '../lib/prices'
 import { useAppStore } from '../store'
+import type { Card } from '../types'
+import { getExternalImageUrl } from '../utils'
 import { Change } from './PriceLinks'
 
 export default function PricesPage() {
   const navigate = useNavigate()
   const data = usePrices()
-  const preferredLanguage = useAppStore((state) => state.preferredLanguage)
+  const imageLanguage = useAppStore((state) => state.imageLanguage)
   const setSelectedCard = useAppStore((state) => state.setSelectedCard)
+  const showImages = useAppStore((s) => s.loadExternalImages && (!s.isSlowConnection || s.slowConnectionOverride))
   const [picked, setPicked] = useState('')
 
   const byDate = useMemo(() => (data ? priceChanges(data) : new Map<string, never>()), [data])
@@ -18,22 +21,18 @@ export default function PricesPage() {
   const changes = byDate.get(date) ?? []
   const up = changes.filter((c) => c.to > c.from).length
 
-  // Yuyu-Tei names are Japanese; the card DB has the English ones
-  const [names, setNames] = useState<Record<string, string>>({})
+  // Card for each printing: English name and art from the card DB
+  const [cards, setCards] = useState<Record<string, Card | null>>({})
   useEffect(() => {
     let cancelled = false
-    const ids = [...new Set((byDate.get(date) ?? []).map((c) => c.baseId))]
-    Promise.all(ids.map((id) => getCardById(id).then((c) => [id, c?.name ?? ''] as const)))
-      .then((pairs) => { if (!cancelled) setNames(Object.fromEntries(pairs)) })
+    // shortcut: parallels all use the _p1 art, can't tell _p1 from _p2; map by Yuyu-tei name if that matters
+    const load = async ({ baseId, entry }: PriceChange) =>
+      (isParallel(entry) && await getCardById(`${baseId}_p1`, undefined, imageLanguage)) || getCardById(baseId, undefined, imageLanguage)
+    Promise.all((byDate.get(date) ?? []).map(async (c) => [c.entry.cid, await load(c)] as const))
+      .then((pairs) => { if (!cancelled) setCards(Object.fromEntries(pairs)) })
       .catch(() => {}) // the Japanese names still show
     return () => { cancelled = true }
-  }, [byDate, date])
-
-  async function openCard(id: string) {
-    const card = await getCardById(id, preferredLanguage).catch(() => null)
-    if (card) setSelectedCard(card)
-    else navigate(`/c/${id}`) // shows "Card not found"
-  }
+  }, [byDate, date, imageLanguage])
 
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 space-y-4">
@@ -60,17 +59,24 @@ export default function PricesPage() {
         <p className="text-sm text-slate-500 dark:text-[#94a3b8]">{data ? 'No price changes recorded yet.' : 'Prices are unavailable.'}</p>
       ) : (
         <ul className="rounded-lg border border-slate-200 dark:border-[#2e303a] bg-white dark:bg-[#1a1d2e] divide-y divide-slate-100 dark:divide-[#25283a]">
-          {changes.map(({ baseId, entry, from, to }, i) => (
+          {changes.map(({ baseId, entry, from, to }, i) => {
+            const card = cards[entry.cid]
+            return (
             <li key={`${entry.cid}-${i}`}>
               <button
                 type="button"
-                onClick={() => openCard(baseId)}
+                onClick={() => (card ? setSelectedCard(card) : navigate(`/c/${baseId}`))}
                 title={entry.name}
                 className="w-full flex items-center gap-2 px-3 py-2.5 text-left text-sm hover:bg-slate-50 dark:hover:bg-[#25283a]"
               >
+                {showImages && (
+                  <span className="w-10 aspect-[5/7] rounded shrink-0 overflow-hidden bg-slate-100 dark:bg-[#25283a]">
+                    {card?.img_url && <img src={getExternalImageUrl(card.img_url)} alt="" loading="lazy" className="w-full h-full object-cover" />}
+                  </span>
+                )}
                 <span className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-2">
                   <span className="block shrink-0 font-mono text-xs text-slate-500 dark:text-[#94a3b8]">{baseId} {entry.rarity}</span>
-                  {names[baseId] && <span className="block truncate text-slate-900 dark:text-white">{names[baseId]}</span>}
+                  {card && <span className="block truncate text-slate-900 dark:text-white">{card.name}</span>}
                   <span className="block truncate text-xs text-slate-500 dark:text-[#94a3b8]">{entry.name}</span>
                 </span>
                 <span className="shrink-0 text-right tabular-nums text-slate-500 dark:text-[#94a3b8]">
@@ -79,7 +85,8 @@ export default function PricesPage() {
                 <span className="shrink-0 w-14 text-right"><Change value={pct(to, from)} /></span>
               </button>
             </li>
-          ))}
+            )
+          })}
         </ul>
       )}
       {data && <p className="text-xs text-slate-500 dark:text-[#94a3b8]">Yuyu-Tei prices as of {data.updated}</p>}
