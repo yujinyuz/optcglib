@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { latestPrice, priceChanges, printingFor, type PriceData } from '../src/lib/prices.ts'
+import { convert, formatMoney, latestPrice, parseRate, priceChanges, printingFor, type PriceData } from '../src/lib/prices.ts'
 
 const entry = (rarity: string, price: number) => ({ cid: `${rarity}${price}`, rarity, name: '', h: [['2026-01-01', 1], ['2026-02-01', price]] as [string, number][] })
 const data = { updated: '2026-02-01', cards: { 'OP01-120': [entry('SEC', 320), entry('SEC', 220), entry('P-SEC', 3980), entry('P-SEC', 500)], 'ST01-001': [entry('L', 50)] } }
@@ -69,4 +69,22 @@ test('priceChanges groups by date, newest first, biggest yen move first', () => 
     ['2026-01-15', [['OP01-001', 80, 60]]],
     ['2026-01-08', [['OP01-002', 1000, 800], ['OP01-001', 50, 80]]],
   ])
+})
+
+test('convert multiplies yen by the rate, to 2 decimals or whole units', () => {
+  assert.equal(convert(1980, 0.4, false), 792)
+  assert.equal(convert(30, 0.25, false), 7.5)
+  assert.equal(convert(30, 0.25, true), 8)
+  assert.equal(convert(50, 0.29, true), 15) // 14.499999999999998 in floating point
+})
+
+test('parseRate only accepts positive numbers', () => {
+  assert.equal(parseRate('0.25'), 0.25)
+  for (const text of ['', '0', '-1', 'abc', 'Infinity']) assert.equal(parseRate(text), undefined)
+})
+
+test('formatMoney shows decimals only when there are any', () => {
+  assert.equal(formatMoney(792, 'PHP'), '₱792')
+  assert.equal(formatMoney(7.5, 'PHP'), '₱7.50')
+  assert.match(formatMoney(7.5, 'IDR'), /7,50$/)
 })
