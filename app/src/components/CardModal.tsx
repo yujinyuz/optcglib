@@ -17,6 +17,8 @@ interface CardModalProps {
 
 export default function CardModal({ cardId, onClose }: CardModalProps) {
   const [closing, setClosing] = useState(false)
+  const sheetRef = useRef<HTMLDivElement>(null)
+  const drag = useRef<{ x: number; y: number; at: number; offset: number; active: boolean } | null>(null)
   const contentRef = useRef<HTMLDivElement>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
   const slideFrom = useRef(0) // side the next card enters from: 1 right, -1 left, 0 no slide
@@ -89,6 +91,55 @@ export default function CardModal({ cardId, onClose }: CardModalProps) {
   }, [onClose, reducedMotion])
   useBackClose(true, handleClose, `/c/${cardId}`)
 
+  // Phones: pull the sheet down to close it, from the handle or from the top of the card
+  const sheetShown = !!card && !loading
+  useEffect(() => {
+    const sheet = sheetRef.current
+    if (!sheetShown || !sheet) return
+    const settle = () => {
+      sheet.style.transition = 'transform 200ms var(--ease-out-quart)'
+      sheet.style.transform = ''
+    }
+    const onStart = (e: TouchEvent) => {
+      if (drag.current?.active) settle() // a second finger ends the drag
+      const scrolled = contentRef.current!.contains(e.target as Node) && contentRef.current!.scrollTop > 0
+      const { clientX: x, clientY: y } = e.touches[0]
+      drag.current = e.touches.length > 1 || scrolled || window.innerWidth >= 640 ? null : { x, y, at: e.timeStamp, offset: 0, active: false }
+    }
+    const onMove = (e: TouchEvent) => {
+      const d = drag.current
+      if (!d) return
+      const dy = e.touches[0].clientY - d.y
+      if (!d.active) {
+        if (dy <= Math.abs(e.touches[0].clientX - d.x)) { drag.current = null; return } // a scroll, or a swipe to the next card
+        d.active = true
+        touchStart.current = null
+        sheet.style.transition = 'none'
+      }
+      if (e.cancelable) e.preventDefault() // no scroll or pull-to-refresh meanwhile
+      d.offset = Math.max(0, dy)
+      sheet.style.transform = `translateY(${d.offset}px)`
+    }
+    const onEnd = (e: TouchEvent) => {
+      const d = drag.current
+      drag.current = null
+      if (!d?.active) return
+      const flicked = d.offset > 40 && e.timeStamp - d.at < 250
+      if (e.type === 'touchend' && (d.offset > 120 || flicked)) handleClose() // sheetOut carries on from here
+      else settle()
+    }
+    sheet.addEventListener('touchstart', onStart, { passive: true })
+    sheet.addEventListener('touchmove', onMove, { passive: false }) // React's own are passive, so can't preventDefault
+    sheet.addEventListener('touchend', onEnd)
+    sheet.addEventListener('touchcancel', onEnd)
+    return () => {
+      sheet.removeEventListener('touchstart', onStart)
+      sheet.removeEventListener('touchmove', onMove)
+      sheet.removeEventListener('touchend', onEnd)
+      sheet.removeEventListener('touchcancel', onEnd)
+    }
+  }, [sheetShown, handleClose])
+
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
     if (e.key === 'Escape') handleClose()
     if (e.key === 'ArrowLeft') goPrev()
@@ -146,6 +197,7 @@ export default function CardModal({ cardId, onClose }: CardModalProps) {
         )}
 
         <div
+          ref={sheetRef}
           className={`relative w-full max-w-lg h-[calc(100dvh-1.5rem)] sm:h-auto sm:max-h-[90dvh] flex flex-col overflow-hidden rounded-t-2xl sm:rounded-2xl bg-white dark:bg-[#1a1d2e] shadow-2xl ${
             closing
               ? 'animate-[sheetOut_200ms_var(--ease-out-quart)_forwards] sm:animate-[modalContentOutSpring_200ms_var(--ease-out-quart)_forwards]'
@@ -153,6 +205,7 @@ export default function CardModal({ cardId, onClose }: CardModalProps) {
           }`}
           onClick={(e) => e.stopPropagation()}
         >
+        <div className="sm:hidden shrink-0 flex justify-center pt-3 pb-1" aria-hidden="true"><div className="w-10 h-1.5 rounded-full bg-slate-300 dark:bg-[#3a3d4a]" /></div>
         <div
           ref={contentRef}
           className="flex-1 min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain"
