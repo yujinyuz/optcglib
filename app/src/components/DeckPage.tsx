@@ -4,17 +4,29 @@ import { getCardById, getCardVariants, queryCards } from '../db'
 import { getNextArt } from '../lib/art'
 import { useAppStore } from '../store'
 import { convert, CURRENCIES, formatMoney, latestPrice, parseRate, printingFor, usePrices, yen, type ArtVariant, type Currency } from '../lib/prices'
-import { baseOf, changeCount, exportDeckList, fitGrid, formatDeckList, parseDeckList, replacesSaved, swapArts, type DeckEntry } from '../lib/deck'
+import { baseOf, changeCount, exportDeckList, fitGrid, formatDeckList, openDeck, parseDeckList, swapArts, type DeckEntry } from '../lib/deck'
 import type { Card } from '../types'
 import { getExternalImageUrl } from '../utils'
 import CardCard from './CardCard'
 
-const STORAGE_KEY = 'optcg-deck'
+const LEGACY_KEY = 'optcg-deck' // the single deck saved before decks had names
+const DECKS_KEY = 'optcg-decks'
+const ACTIVE_KEY = 'optcg-deck-active'
+const DEFAULT_NAME = 'My deck'
 const VIEW_KEY = 'optcg-deck-view'
 const PRICES_KEY = 'optcg-deck-prices'
 const CURRENCY_KEY = 'optcg-deck-currency'
 const RATES_KEY = 'optcg-deck-rates'
 const ROUND_KEY = 'optcg-deck-round'
+
+const loadDecks = (): Map<string, string> => {
+  try {
+    const decks = new Map<string, string>(JSON.parse(localStorage.getItem(DECKS_KEY) ?? '[]'))
+    if (decks.size) return decks
+  } catch { /* unreadable: start over from the old deck */ }
+  return new Map([[DEFAULT_NAME, localStorage.getItem(LEGACY_KEY) ?? '']])
+}
+const storeDecks = (decks: Map<string, string>) => localStorage.setItem(DECKS_KEY, JSON.stringify([...decks]))
 
 const loadCurrency = (): Currency => {
   const saved = localStorage.getItem(CURRENCY_KEY)
@@ -36,9 +48,10 @@ const field = 'text-base sm:text-sm rounded-lg px-2 py-1.5 bg-white dark:bg-[#1a
 /** Deck builder: search to add cards, -/+ to adjust, share via URL (?list=...) or import from clipboard. */
 export default function DeckPage() {
   const [params, setParams] = useSearchParams()
-  const [entries, setEntries] = useState<DeckEntry[]>(
-    () => parseDeckList(params.get('list') ?? localStorage.getItem(STORAGE_KEY) ?? '').entries,
-  )
+  const [opened] = useState(() => openDeck(loadDecks(), localStorage.getItem(ACTIVE_KEY), params.get('list')))
+  const [entries, setEntries] = useState<DeckEntry[]>(() => parseDeckList(opened.text).entries)
+  const [active, setActive] = useState(opened.name) // null: a shared deck that isn't saved here
+  const [names, setNames] = useState(() => [...loadDecks().keys()])
   const preferredLanguage = useAppStore((state) => state.preferredLanguage)
   const imageLanguage = useAppStore((state) => state.imageLanguage)
   const showImages = useAppStore((s) => s.loadExternalImages && (!s.isSlowConnection || s.slowConnectionOverride))
@@ -62,6 +75,7 @@ export default function DeckPage() {
   const show = (amount: number) => format(toLocal(amount))
 
   const text = formatDeckList(entries)
+  const deckLabel = active === null ? 'this shared deck' : `"${active}"`
   const total = entries.reduce((sum, e) => sum + e.count, 0)
   const [variants, setVariants] = useState<Record<string, ArtVariant[]>>({})
   const printingOf = (e: DeckEntry) => printingFor(prices, e.id, variants[baseOf(e.id)], e.cid)
@@ -75,18 +89,13 @@ export default function DeckPage() {
   const unpriced = entries.filter((e) => priceOf(e) === undefined).reduce((sum, e) => sum + e.count, 0)
   const missing = entries.filter((e) => cards[e.id] === null).map((e) => e.id)
 
-  // A shared link must not overwrite the deck saved here: ask on the first edit
-  const [opened] = useState(() => ({ text, saving: replacesSaved(text, localStorage.getItem(STORAGE_KEY)) ? 'ask' : 'yes' }))
-  const saving = useRef(opened.saving)
-
-  // Keep the URL shareable and remember the last deck on this device
+  // Keep the URL shareable and autosave the open deck on this device
   useEffect(() => {
     setParams(text ? { list: text } : {}, { replace: true })
-    if (saving.current === 'ask' && text !== opened.text) {
-      saving.current = window.confirm('Replace your saved deck with this one? Cancel keeps your saved deck; this one then only lives in the link.') ? 'yes' : 'no'
-    }
-    if (saving.current === 'yes') localStorage.setItem(STORAGE_KEY, text)
-  }, [text, setParams, opened])
+    if (active === null) return
+    storeDecks(loadDecks().set(active, text)) // re-read: another tab may have saved other decks
+    localStorage.setItem(ACTIVE_KEY, active)
+  }, [text, active, setParams])
 
   // Languages pick the text and image, so refetch everything when either changes
   const languages = `${preferredLanguage}/${imageLanguage}`
@@ -182,6 +191,35 @@ export default function DeckPage() {
     setEntries((prev) => swapArts(prev, new Map([...next].map(([from, c]) => [from, c.id.toUpperCase()]))))
   }
 
+  const showDeck = (decks: Map<string, string>, name: string) => {
+    setNames([...decks.keys()])
+    setActive(name)
+    setEntries(parseDeckList(decks.get(name) ?? '').entries)
+  }
+
+  const switchDeck = (name: string) => {
+    if (active === null && entries.length && !window.confirm('Leave this shared deck without saving it?')) return
+    showDeck(loadDecks(), name)
+  }
+
+  const saveAs = () => {
+    const name = window.prompt('Save this deck as')?.trim()
+    if (!name || name === active) return
+    const decks = loadDecks()
+    if (decks.has(name) && !window.confirm(`Replace your saved deck "${name}"?`)) return
+    showDeck(decks.set(name, text), name)
+    flash(`Saved as ${name}`)
+  }
+
+  const deleteDeck = () => {
+    if (active === null || !window.confirm(`Delete "${active}"?`)) return
+    const decks = loadDecks()
+    decks.delete(active)
+    if (!decks.size) decks.set(DEFAULT_NAME, '')
+    storeDecks(decks)
+    showDeck(decks, [...decks.keys()][0])
+  }
+
   const importFromClipboard = async () => {
     let clip: string | null
     try {
@@ -192,6 +230,7 @@ export default function DeckPage() {
     if (!clip) return
     const parsed = parseDeckList(clip)
     if (!parsed.entries.length) return flash('No deck list found in clipboard')
+    if (entries.length && !window.confirm(`Replace the cards in ${deckLabel}?`)) return
     setEntries(parsed.entries)
     flash(parsed.invalid.length ? `Imported, skipped: ${parsed.invalid.join(', ')}` : `Imported ${parsed.entries.length} cards`)
   }
@@ -354,10 +393,16 @@ export default function DeckPage() {
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
+        <select className={`${field} max-w-48`} value={active ?? ''} onChange={(e) => switchDeck(e.target.value)} aria-label="Deck">
+          {active === null && <option value="" disabled>Shared deck (not saved)</option>}
+          {names.map((name) => <option key={name} value={name}>{name}</option>)}
+        </select>
+        <button className={button} onClick={saveAs}>Save as…</button>
+        <button className={button} disabled={active === null} onClick={deleteDeck}>Delete deck</button>
         <button className={button} onClick={importFromClipboard}>Import from clipboard</button>
         <button className={button} disabled={!entries.length} onClick={() => copy('link')}>Copy share link</button>
         <button className={button} disabled={!entries.length} onClick={() => copy('list')}>Copy list</button>
-        <button className={button} disabled={!entries.length} onClick={() => { if (window.confirm('Clear this deck?')) setEntries([]) }}>Clear</button>
+        <button className={button} disabled={!entries.length} onClick={() => { if (window.confirm(`Clear all cards from ${deckLabel}?`)) setEntries([]) }}>Clear</button>
         <button className={button} disabled={!entries.length} onClick={() => setShot(true)} title="Tap anywhere or press Esc to exit">Screenshot mode</button>
         <span className="text-sm text-slate-600 dark:text-[#94a3b8]">
           <span className="font-medium text-slate-900 dark:text-white">{total}</span> cards

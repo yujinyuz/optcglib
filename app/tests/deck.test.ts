@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { changeCount, exportDeckList, fitGrid, formatDeckList, parseDeckList, replacesSaved, swapArts } from '../src/lib/deck.ts';
+import { changeCount, exportDeckList, fitGrid, formatDeckList, parseDeckList, openDeck, swapArts } from '../src/lib/deck.ts';
 
 test('parseDeckList reads NxID lines, merges repeats, reports bad lines', () => {
   const { entries, invalid } = parseDeckList('1xOP14-001\r\n4xop16-002\n\n 2 x OP16-002 \n0xOP01-001\nhello\n4xST10-005_p1');
@@ -58,10 +58,13 @@ test('swapArts merges into a row that already has the new art, and drops the old
   assert.equal(formatDeckList(swapArts(deck, new Map([['OP16-002', 'OP16-002_P1']]))), '4xOP16-002_P1\n1xOP14-001@op14/1');
 });
 
-test('replacesSaved is true only when a different, non-empty deck is saved', () => {
-  assert.equal(replacesSaved('1xOP14-001', '4xOP16-002'), true);
-  assert.equal(replacesSaved('', '4xOP16-002'), true); // a broken link must not wipe the deck either
-  assert.equal(replacesSaved('4xOP16-002', '4xOP16-002'), false);
-  assert.equal(replacesSaved('1xOP14-001', ''), false);
-  assert.equal(replacesSaved('1xOP14-001', null), false);
+test('openDeck picks the saved deck a list belongs to, or none for a shared one', () => {
+  const decks = new Map([['Red', '4xOP16-002'], ['Blue', '1xOP14-001']]);
+  assert.deepEqual(openDeck(decks, 'Blue', null), { name: 'Blue', text: '1xOP14-001' });
+  assert.deepEqual(openDeck(decks, 'Gone', null), { name: 'Red', text: '4xOP16-002' });
+  assert.equal(openDeck(decks, 'Blue', '1xop14-001').name, 'Blue');
+  assert.equal(openDeck(decks, 'Blue', '4xOP16-002').name, 'Red'); // switched in another tab
+  assert.deepEqual(openDeck(decks, 'Blue', '2xOP01-001'), { name: null, text: '2xOP01-001' });
+  assert.equal(openDeck(decks, 'Blue', 'broken').name, null); // must not wipe a deck
+  assert.equal(openDeck(new Map([['My deck', '']]), null, '2xOP01-001').name, 'My deck');
 });

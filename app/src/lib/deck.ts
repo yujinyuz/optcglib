@@ -66,8 +66,16 @@ export function swapArts(entries: DeckEntry[], swaps: Map<string, string>): Deck
   return parseDeckList(formatDeckList(next)).entries
 }
 
-/** Would saving `text` lose a different deck saved on this device? */
-export function replacesSaved(text: string, saved: string | null): boolean {
-  const mine = formatDeckList(parseDeckList(saved ?? '').entries)
-  return mine !== '' && mine !== text
+/** Which deck the page starts on. `linked` is the list in the URL; name null means it is not one of the saved decks. */
+export function openDeck(decks: Map<string, string>, active: string | null, linked: string | null): { name: string | null; text: string } {
+  const normalize = (list: string) => formatDeckList(parseDeckList(list).entries)
+  const current = active !== null && decks.has(active) ? active : [...decks.keys()][0]
+  const saved = normalize(decks.get(current) ?? '')
+  if (linked === null) return { name: current, text: saved }
+  const text = normalize(linked)
+  if (text === saved) return { name: current, text }
+  // Another tab may have changed the active deck, so look for this list in the others
+  const match = [...decks].find(([, list]) => normalize(list) === text)
+  if (match) return { name: match[0], text }
+  return { name: saved ? null : current, text }
 }
