@@ -42,7 +42,7 @@ export default function HelpModal({ isOpen, onClose }: HelpModalProps) {
 
   const contentStyle = closing
     ? { animation: `modalContentOutSpring ${reducedMotion ? 100 : 200}ms var(--ease-out-quart) forwards` }
-    : { animation: `modalContentInSpring ${reducedMotion ? 100 : 250}ms var(--ease-spring-default) forwards` }
+    : { animation: `modalContentInSpring ${reducedMotion ? 100 : 250}ms var(--ease-out-quart) forwards` }
 
   return (
     <div
@@ -101,7 +101,6 @@ export default function HelpModal({ isOpen, onClose }: HelpModalProps) {
                 </svg>
               }
               title="Getting Started"
-              delay={reducedMotion ? 0 : 50}
             >
               <div className="space-y-3">
                 <div className="flex items-start gap-2">
@@ -144,7 +143,6 @@ export default function HelpModal({ isOpen, onClose }: HelpModalProps) {
                 </svg>
               }
               title="Card Symbols"
-              delay={reducedMotion ? 0 : 100}
             >
               <div className="space-y-4">
                 {/* Color strip */}
@@ -249,8 +247,8 @@ export default function HelpModal({ isOpen, onClose }: HelpModalProps) {
                       <span className="text-[11px] text-slate-500 dark:text-[#64748b]">Block number</span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-amber-500/80 text-[10px] font-bold text-white">★</span>
-                      <span className="text-[11px] text-slate-500 dark:text-[#64748b]">Parallel / alternate art available</span>
+                      <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-slate-700 text-white dark:bg-slate-200 dark:text-slate-900 text-[10px] font-bold">★</span>
+                      <span className="text-[11px] text-slate-500 dark:text-[#64748b]">Parallel art shown</span>
                     </div>
                   </div>
                 </SymbolRow>
@@ -265,7 +263,6 @@ export default function HelpModal({ isOpen, onClose }: HelpModalProps) {
                 </svg>
               }
               title="Settings & Features"
-              delay={reducedMotion ? 0 : 150}
             >
               <div className="space-y-3">
                 <div className="flex items-start gap-2">
@@ -334,18 +331,13 @@ export default function HelpModal({ isOpen, onClose }: HelpModalProps) {
 
 /* ── Help section with stagger ────────────────────────────── */
 
-function HelpSection({ icon, title, children, delay = 0 }: {
+function HelpSection({ icon, title, children }: {
   icon: React.ReactNode
   title: string
   children: React.ReactNode
-  delay?: number
 }) {
-  const reducedMotion = prefersReducedMotion()
-
   return (
-    <div
-      style={reducedMotion ? undefined : { animation: `fadeInUp 300ms var(--ease-out-quart) ${delay}ms both` }}
-    >
+    <div>
       <div className="flex items-center gap-2 mb-3">
         <div className="flex items-center justify-center w-6 h-6 rounded-lg bg-slate-100 dark:bg-[#13151f] text-[#3b82f6]">
           {icon}

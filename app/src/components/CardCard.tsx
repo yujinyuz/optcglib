@@ -35,13 +35,15 @@ const CardCard = memo(function CardCard({ card, displayName, onOpen, gridTile = 
 
   const displayCardName = displayName || card.name
 
-  const variantSuffix = card.id !== card.base_id
-    ? (card.id.match(/_p\d+$/) ? ' (Parallel)'
-    : card.id.match(/_r\d+$/) ? ' (Reprint)'
-    : '')
-    : ''
+  const variantSuffix = /_r\d+$/.test(card.id) ? ' (Reprint)' : ''
+  // Neutral on purpose: every hue here already means a card color or Leader
+  const parallelStar = /_p\d+$/.test(card.id) && (
+    <span role="img" aria-label="Parallel" title="Parallel" className={`inline-flex shrink-0 items-center justify-center w-4 h-4 rounded-full text-[10px] font-bold ${artTile ? 'bg-slate-700 text-white dark:bg-slate-200 dark:text-slate-900' : 'bg-slate-200 text-slate-900'}`}>
+      ★
+    </span>
+  )
 
-  const transition = 'box-shadow 150ms var(--ease-out-quart), transform 150ms var(--ease-out-quart)'
+  const transition = 'box-shadow 150ms var(--ease-out-quart), translate 150ms var(--ease-out-quart), scale 150ms var(--ease-out-quart)'
   const isLeader = card.rarity === 'Leader'
   const cardStyle = { transition }
 
@@ -153,6 +155,7 @@ const CardCard = memo(function CardCard({ card, displayName, onOpen, gridTile = 
           <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-[#94a3b8]">
             <span className="truncate font-mono">{card.base_id}</span>
             <span className="font-bold" title={RARITY_FULL[RARITY_SHORT[card.rarity]] || card.rarity}>{RARITY_SHORT[card.rarity] || card.rarity}</span>
+            {parallelStar}
           </div>
         </div>
       )}
@@ -230,11 +233,7 @@ const CardCard = memo(function CardCard({ card, displayName, onOpen, gridTile = 
               {card.block_number ?? 'X'}
             </span>
           )}
-          {card.has_parallel && !gridTile && (
-            <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-amber-500/80 text-[10px] font-bold" title="Parallel art available">
-              ★
-            </span>
-          )}
+          {parallelStar}
         </div>
       </div>}
     </div>
