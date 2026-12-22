@@ -1,5 +1,5 @@
 import { Suspense, use, useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { getCardById, getCardVariants, queryCards } from '../db'
 import { artFor, changesSinceStart, latestPrice, pct, PRICE_RANGES, PRICE_SORTS, priceChanges, pricesPromise, searchPrices, splitPriceSearch, type PriceData, type PriceMove, type PriceRange, type PriceSort } from '../lib/prices'
 import { searchHint } from '../lib/searchHint'
@@ -40,7 +40,6 @@ function PriceRow({ data, baseId, entry, from, to, show, note, watched, onWatch 
   watched: boolean
   onWatch: () => void
 }) {
-  const navigate = useNavigate()
   const imageLanguage = useAppStore((state) => state.imageLanguage)
   const setSelectedCard = useAppStore((state) => state.setSelectedCard)
   const showImages = useAppStore((s) => s.loadExternalImages && (!s.isSlowConnection || s.slowConnectionOverride))
@@ -60,7 +59,7 @@ function PriceRow({ data, baseId, entry, from, to, show, note, watched, onWatch 
     <li className="flex hover:bg-slate-50 dark:hover:bg-[#25283a]/50">
       <button
         type="button"
-        onClick={() => (card ? setSelectedCard(card) : navigate(`/c/${baseId}`))}
+        onClick={() => setSelectedCard(card ?? { id: baseId })}
         title={entry.name}
         className="flex-1 min-w-0 flex items-center gap-3 pl-3 py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#3b82f6]"
       >

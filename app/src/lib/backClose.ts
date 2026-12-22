@@ -9,7 +9,8 @@ let page = '' // the path they were pushed on
 let shown = '' // the overlay path last put in the address bar
 let target: number | null = null // `pushed` once our own history.go lands
 
-const leftPage = () => window.location.pathname !== page && window.location.pathname !== shown
+const address = () => window.location.pathname + window.location.search
+const leftPage = () => window.location.pathname !== page && address() !== shown
 
 export function reconcile() {
   if (target !== null) return
@@ -24,7 +25,7 @@ export function reconcile() {
     return
   }
   const path = overlays.at(-1)?.path?.()
-  if (path && path !== window.location.pathname) {
+  if (path && path !== address()) {
     shown = path
     window.history.replaceState(window.history.state, '', path)
   }

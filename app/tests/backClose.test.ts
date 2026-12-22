@@ -6,7 +6,7 @@ const entries = ['/'];
 let at = 0;
 let routerPops = 0; // popstate events that get past ours
 let onPop: (e: { stopImmediatePropagation: () => void }) => void = () => {};
-const location = { get pathname() { return entries[at]; } };
+const location = { get pathname() { return entries[at].split('?')[0]; }, get search() { return entries[at].slice(this.pathname.length); } };
 const history = {
   state: null,
   scrollRestoration: 'auto',
@@ -79,17 +79,20 @@ test('an open card shows its own address, and the page gets its address back', a
   const offCard = pushOverlay(() => {}, () => card);
   await settle();
   assert.deepEqual(entries, ['/?q=luffy', '/c/OP01-001']);
-  card = '/c/OP01-002'; // next card
+  card = '/c/OP01-001?lang=japanese'; // same id, other art
   reconcile();
-  assert.deepEqual(entries, ['/?q=luffy', '/c/OP01-002']);
+  assert.equal(entries[1], card);
+  card = '/c/OP01-002?lang=japanese'; // next card
+  reconcile();
+  assert.deepEqual(entries, ['/?q=luffy', card]);
   const offZoom = pushOverlay(() => {});
   await settle();
   history.go(-1); // Back closes the zoom: the router must not open the card page
   await settle();
   offZoom();
   await settle();
-  assert.deepEqual([location.pathname, routerPops], ['/c/OP01-002', 0]);
+  assert.deepEqual([entries[at], routerPops], [card, 0]);
   offCard();
   await settle();
-  assert.deepEqual([location.pathname, routerPops, history.scrollRestoration], ['/?q=luffy', 1, 'auto']);
+  assert.deepEqual([entries[at], routerPops, history.scrollRestoration], ['/?q=luffy', 1, 'auto']);
 });

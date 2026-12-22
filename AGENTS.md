@@ -117,7 +117,7 @@ User text in `LIKE` patterns is escaped (`ESCAPE '\\'`), so `%` and `_` are lite
 
 ## Filter state architecture
 
-**Filters are URL-synced.** The store reads initial filters from `URLSearchParams` on init, and writes back via `history.replaceState` on every change. An open card modal shows `/c/<id>` instead, without telling the router (`lib/backClose.ts`), so the page underneath stays mounted.
+**Filters are URL-synced.** The store reads initial filters from `URLSearchParams` on init, and writes back via `history.replaceState` on every change. An open card modal shows `/c/<id>` instead (plus `?lang=japanese` for Japanese art: the same id can be a different art in each language), without telling the router (`lib/backClose.ts`), so the page underneath stays mounted.
 
 | URL param | Maps to |
 |-----------|---------|

@@ -12,10 +12,11 @@ const barButton = 'w-12 h-11 shrink-0 flex items-center justify-center rounded-l
 
 interface CardModalProps {
   cardId: string
+  artLanguage?: 'english' | 'japanese'
   onClose: () => void
 }
 
-export default function CardModal({ cardId, onClose }: CardModalProps) {
+export default function CardModal({ cardId, artLanguage, onClose }: CardModalProps) {
   const [closing, setClosing] = useState(false)
   const sheetRef = useRef<HTMLDivElement>(null)
   const drag = useRef<{ x: number; y: number; at: number; offset: number; active: boolean } | null>(null)
@@ -28,7 +29,8 @@ export default function CardModal({ cardId, onClose }: CardModalProps) {
   const setSelectedCard = useAppStore((state) => state.setSelectedCard)
   const search = useAppStore((state) => state.filters.search)
   const preferredLanguage = useAppStore((state) => state.preferredLanguage)
-  const imageLanguage = useAppStore((state) => state.imageLanguage)
+  const imageSetting = useAppStore((state) => state.imageLanguage)
+  const imageLanguage = artLanguage ?? imageSetting
   const loadExternalImages = useAppStore((state) => state.loadExternalImages)
   const isSlowConnection = useAppStore((state) => state.isSlowConnection)
   const slowConnectionOverride = useAppStore((state) => state.slowConnectionOverride)
@@ -89,7 +91,7 @@ export default function CardModal({ cardId, onClose }: CardModalProps) {
     setClosing(true)
     setTimeout(onClose, reducedMotion ? 100 : 200)
   }, [onClose, reducedMotion])
-  useBackClose(true, handleClose, `/c/${cardId}`)
+  useBackClose(true, handleClose, `/c/${cardId}${imageLanguage === 'japanese' ? '?lang=japanese' : ''}`)
 
   // Phones: pull the sheet down to close it, from the handle or from the top of the card
   const sheetShown = !!card && !loading
@@ -230,7 +232,6 @@ export default function CardModal({ cardId, onClose }: CardModalProps) {
               showImages={showImages}
               search={search}
               preferredLanguage={preferredLanguage}
-              variant="modal"
             />
           </div>
         </div>
