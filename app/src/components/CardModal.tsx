@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useRef } from 'react'
+import { useEffect, useLayoutEffect, useState, useCallback, useRef } from 'react'
 import { useAppStore } from '../store'
 import { prefersReducedMotion } from '../lib/spring'
 import { baseOf } from '../lib/deck'
@@ -13,6 +13,8 @@ interface CardModalProps {
 export default function CardModal({ cardId, onClose }: CardModalProps) {
   const [closing, setClosing] = useState(false)
   const contentRef = useRef<HTMLDivElement>(null)
+  const bodyRef = useRef<HTMLDivElement>(null)
+  const slideFrom = useRef(0) // side the next card enters from: 1 right, -1 left, 0 no slide
   const touchStart = useRef<{ x: number; y: number } | null>(null)
 
   const cards = useAppStore((state) => state.cards)
@@ -32,11 +34,15 @@ export default function CardModal({ cardId, onClose }: CardModalProps) {
   const hasNext = currentIndex >= 0 && currentIndex < cards.length - 1
 
   const goPrev = useCallback(() => {
-    if (hasPrev) setSelectedCard(cards[currentIndex - 1])
+    if (!hasPrev) return
+    slideFrom.current = -1
+    setSelectedCard(cards[currentIndex - 1])
   }, [hasPrev, currentIndex, cards, setSelectedCard])
 
   const goNext = useCallback(() => {
-    if (hasNext) setSelectedCard(cards[currentIndex + 1])
+    if (!hasNext) return
+    slideFrom.current = 1
+    setSelectedCard(cards[currentIndex + 1])
   }, [hasNext, currentIndex, cards, setSelectedCard])
 
   // Swipe for prev/next: touch only (a mouse drag is text selection), and mostly sideways (not a scroll)
@@ -59,6 +65,17 @@ export default function CardModal({ cardId, onClose }: CardModalProps) {
   useEffect(() => {
     if (contentRef.current) contentRef.current.scrollTop = 0
   }, [cardId])
+
+  // Prev/next: the new card enters from the side it came from, once its data is in
+  useLayoutEffect(() => {
+    const from = slideFrom.current
+    slideFrom.current = 0
+    if (!from || reducedMotion) return
+    bodyRef.current?.animate(
+      [{ opacity: 0, transform: `translateX(${from * 24}px)` }, { opacity: 1, transform: 'none' }],
+      { duration: 180, easing: 'cubic-bezier(0.25, 1, 0.5, 1)' },
+    )
+  }, [card, reducedMotion])
 
   const handleClose = useCallback(() => {
     setClosing(true)
@@ -113,7 +130,7 @@ export default function CardModal({ cardId, onClose }: CardModalProps) {
           <button
             onClick={(e) => { e.stopPropagation(); goPrev() }}
             className="absolute left-1 sm:left-4 top-1/2 -translate-y-1/2 z-20 p-[10px] sm:p-3 rounded-full bg-white/90 dark:bg-black/60 text-slate-600 dark:text-[#94a3b8] hover:text-slate-900 dark:hover:text-white shadow-lg hover:scale-105 transition-all touch-manipulation"
-            style={{ transition: 'transform 200ms var(--ease-spring-snappy), box-shadow 150ms var(--ease-out-quart)' }}
+            style={{ transition: 'scale 150ms var(--ease-out-quart), box-shadow 150ms var(--ease-out-quart)' }}
             aria-label="Previous card"
           >
             <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -127,7 +144,7 @@ export default function CardModal({ cardId, onClose }: CardModalProps) {
           <button
             onClick={(e) => { e.stopPropagation(); goNext() }}
             className="absolute right-1 sm:right-4 top-1/2 -translate-y-1/2 z-20 p-[10px] sm:p-3 rounded-full bg-white/90 dark:bg-black/60 text-slate-600 dark:text-[#94a3b8] hover:text-slate-900 dark:hover:text-white shadow-lg hover:scale-105 transition-all touch-manipulation"
-            style={{ transition: 'transform 200ms var(--ease-spring-snappy), box-shadow 150ms var(--ease-out-quart)' }}
+            style={{ transition: 'scale 150ms var(--ease-out-quart), box-shadow 150ms var(--ease-out-quart)' }}
             aria-label="Next card"
           >
             <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -138,12 +155,11 @@ export default function CardModal({ cardId, onClose }: CardModalProps) {
 
         <div
           ref={contentRef}
-          className="relative w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-2xl bg-white dark:bg-[#1a1d2e] shadow-2xl"
+          className="relative w-full max-w-lg max-h-[90dvh] overflow-x-hidden overflow-y-auto rounded-2xl bg-white dark:bg-[#1a1d2e] shadow-2xl"
           style={{
             animation: closing
               ? `modalContentOutSpring ${reducedMotion ? 100 : 200}ms var(--ease-out-quart) forwards`
-              : `modalContentInSpring ${reducedMotion ? 100 : 250}ms var(--ease-spring-default) forwards`,
-            viewTransitionName: 'optcg-card-morph',
+              : `modalContentInSpring ${reducedMotion ? 100 : 250}ms var(--ease-out-quart) forwards`,
           }}
           onClick={(e) => e.stopPropagation()}
           {...swipeHandlers}
@@ -152,7 +168,7 @@ export default function CardModal({ cardId, onClose }: CardModalProps) {
           <button
             onClick={handleClose}
             className="sticky top-3 mt-3 mr-3 ml-auto -mb-14 z-10 w-11 h-11 rounded-full bg-white/90 dark:bg-black/60 text-slate-500 dark:text-[#94a3b8] hover:text-slate-900 dark:hover:text-white shadow-md hover:shadow-lg hover:scale-105 transition-all flex items-center justify-center"
-            style={{ transition: 'transform 150ms var(--ease-spring-tight), box-shadow 150ms var(--ease-out-quart), color 150ms' }}
+            style={{ transition: 'scale 150ms var(--ease-out-quart), box-shadow 150ms var(--ease-out-quart), color 150ms' }}
             aria-label="Close"
           >
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
@@ -160,7 +176,7 @@ export default function CardModal({ cardId, onClose }: CardModalProps) {
             </svg>
           </button>
 
-          <div className="px-4 py-6">
+          <div ref={bodyRef} className="px-4 py-6">
             <CardDetailContent
               card={card}
               bestImageUrl={bestImageUrl}

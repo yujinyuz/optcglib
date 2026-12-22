@@ -44,7 +44,7 @@ export default function AboutModal({ isOpen, onClose }: AboutModalProps) {
 
   const contentStyle = closing
     ? { animation: `modalContentOutSpring ${reducedMotion ? 100 : 200}ms var(--ease-out-quart) forwards` }
-    : { animation: `modalContentInSpring ${reducedMotion ? 100 : 250}ms var(--ease-spring-default) forwards` }
+    : { animation: `modalContentInSpring ${reducedMotion ? 100 : 250}ms var(--ease-out-quart) forwards` }
 
   return (
     <div
@@ -103,7 +103,6 @@ export default function AboutModal({ isOpen, onClose }: AboutModalProps) {
                 </svg>
               }
               title="The problem"
-              delay={reducedMotion ? 0 : 50}
             >
               Other card search tools are great, but they all need internet. Every. Single. Time.
               At locals, at the shop — when a lot of people are on their phones, the network gets congested and everything crawls. I just want to look up a card <em>now</em>, without waiting for a page to load or hoping the connection holds up.
@@ -116,7 +115,6 @@ export default function AboutModal({ isOpen, onClose }: AboutModalProps) {
                 </svg>
               }
               title="How it works"
-              delay={reducedMotion ? 0 : 150}
             >
               OPTCG Lib stores the entire card database (~10MB) right on your phone. First visit downloads everything;
               after that it works fully offline. Search, filter, browse — no connection needed. It's a <strong>Progressive Web App</strong>,
@@ -130,7 +128,6 @@ export default function AboutModal({ isOpen, onClose }: AboutModalProps) {
                 </svg>
               }
               title="Built for speed"
-              delay={reducedMotion ? 0 : 150}
             >
               The whole thing runs on SQLite in a Web Worker. Type a card name and see results instantly —
               no server round-trips, no loading spinners. It was built for the moment when someone says
@@ -185,18 +182,13 @@ export default function AboutModal({ isOpen, onClose }: AboutModalProps) {
 
 /* ── Story section with stagger ────────────────────────────── */
 
-function StorySection({ icon, title, children, delay = 0 }: {
+function StorySection({ icon, title, children }: {
   icon: React.ReactNode
   title: string
   children: React.ReactNode
-  delay?: number
 }) {
-  const reducedMotion = prefersReducedMotion()
-
   return (
-    <div
-      style={reducedMotion ? undefined : { animation: `fadeInUp 300ms var(--ease-out-quart) ${delay}ms both` }}
-    >
+    <div>
       <div className="flex items-center gap-2 mb-1.5">
         <div className="flex items-center justify-center w-6 h-6 rounded-lg bg-slate-100 dark:bg-[#13151f] text-[#c8963e]">
           {icon}

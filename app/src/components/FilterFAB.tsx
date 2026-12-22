@@ -1,53 +1,18 @@
-import { useEffect, useState, useRef } from 'react'
 import { useAppStore } from '../store'
 import { prefersReducedMotion } from '../lib/spring'
 import { getActiveFilterCount } from '../lib/filters'
 
 export default function FilterFAB({ sidebarOpen }: { sidebarOpen: boolean }) {
   const reducedMotion = prefersReducedMotion()
-  const [mounted, setMounted] = useState(reducedMotion) // no animation: show at once
   const filters = useAppStore((state) => state.filters)
   const count = getActiveFilterCount(filters)
-  const btnRef = useRef<HTMLButtonElement>(null)
-
-  // Animate in on mount
-  useEffect(() => {
-    if (reducedMotion) return
-    // Small delay so the browser paints the hidden state first
-    const raf = requestAnimationFrame(() => {
-      setMounted(true)
-    })
-    return () => cancelAnimationFrame(raf)
-  }, [reducedMotion])
-
-  // Spring entrance animation via WAAPI
-  useEffect(() => {
-    if (!mounted || !btnRef.current) return
-    if (reducedMotion) return
-
-    const el = btnRef.current
-    const keyframes: Keyframe[] = [
-      { opacity: '0', transform: 'scale(0.6)' },
-      { opacity: '1', transform: 'scale(1.08)' },
-      { opacity: '1', transform: 'scale(1)' },
-    ]
-    el.animate(keyframes, {
-      duration: 350,
-      easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
-      fill: 'forwards',
-    })
-  }, [mounted, reducedMotion])
 
   const handleClick = () => {
     window.dispatchEvent(new CustomEvent('optcg-open-sidebar'))
   }
 
-  // Don't render at all until mount animation starts
-  if (!mounted) return null
-
   return (
     <button
-      ref={btnRef}
       type="button"
       onClick={handleClick}
       aria-label="Open filters"
@@ -59,11 +24,10 @@ export default function FilterFAB({ sidebarOpen }: { sidebarOpen: boolean }) {
         text-white
         shadow-lg shadow-[#3b82f6]/30
         dark:shadow-[#3b82f6]/40 dark:shadow-xl
-        transition-transform
         ${sidebarOpen ? 'pointer-events-none' : ''}
       `}
       style={{
-        transition: `transform ${reducedMotion ? 150 : 250}ms var(--ease-spring-tight), opacity ${reducedMotion ? 100 : 200}ms ease-out`,
+        transition: `transform ${reducedMotion ? 100 : 200}ms var(--ease-out-quart), opacity ${reducedMotion ? 100 : 200}ms ease-out`,
         transform: sidebarOpen ? 'scale(0.6)' : 'scale(1)',
         opacity: sidebarOpen ? 0 : 1,
       }}

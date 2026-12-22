@@ -3,7 +3,6 @@ import { useAppStore } from '../store'
 import CardCard from './CardCard'
 import SkeletonCard from './SkeletonCard'
 import { QuickFilters } from './FilterBar'
-import { prefersReducedMotion } from '../lib/spring'
 import { getNextArt } from '../lib/art'
 import type { Card } from '../types'
 
@@ -31,13 +30,8 @@ function InfiniteScrollSentinel({ onIntersect, enabled }: { onIntersect: () => v
   return <div ref={sentinelRef} className="h-4" aria-hidden="true" />
 }
 
-/** Individual card tile wrapper — handles View Transition + spring animation */
-function CardTile({ card, index }: {
-  card: Card
-  index: number
-}) {
-  const tileRef = useRef<HTMLDivElement>(null)
-  const useSpring = !prefersReducedMotion()
+/** Individual card tile wrapper — fades in when the card joins the results */
+function CardTile({ card }: { card: Card }) {
   const [picked, setPicked] = useState<Card | null>(null)
   const [alt, setAlt] = useState<Card | null>(null)
   const preferAltArt = useAppStore((state) => state.preferAltArt)
@@ -51,14 +45,7 @@ function CardTile({ card, index }: {
   }, [card, preferAltArt, alt])
 
   const handleClick = useCallback(() => {
-    const el = tileRef.current?.querySelector('[role="button"]') as HTMLElement | null
-    if (el && 'startViewTransition' in document) {
-      el.style.viewTransitionName = 'optcg-card-morph'
-      useAppStore.getState().setSelectedCard(shown)
-      setTimeout(() => { el.style.viewTransitionName = '' }, 500)
-    } else {
-      useAppStore.getState().setSelectedCard(shown)
-    }
+    useAppStore.getState().setSelectedCard(shown)
   }, [shown])
 
   const switchArt = async () => {
@@ -67,13 +54,7 @@ function CardTile({ card, index }: {
   }
 
   return (
-    <div
-      ref={tileRef}
-      className="relative"
-      style={useSpring
-        ? { animation: `cardInSpring 200ms var(--ease-spring-default) ${Math.min(index * 16, 250)}ms both` }
-        : undefined}
-    >
+    <div className="relative animate-[fadeInUp_150ms_var(--ease-out-quart)_both]">
       <CardCard
         card={shown}
         onOpen={handleClick}
@@ -100,27 +81,10 @@ export default function CardGrid() {
   const hasMore = useAppStore((state) => state.hasMore)
   const searching = useAppStore((state) => state.searching)
   const searchLoading = useAppStore((state) => state.searchLoading)
-  const lastSearchWasAppend = useAppStore((state) => state.lastSearchWasAppend)
   const loadMore = useAppStore((state) => state.loadMore)
   const filters = useAppStore((state) => state.filters)
   const preferredLanguage = useAppStore((state) => state.preferredLanguage)
   const imageLanguage = useAppStore((state) => state.imageLanguage)
-  const [resultKey, setResultKey] = useState('0')
-  const [countPulse, setCountPulse] = useState(false)
-  const reducedMotion = prefersReducedMotion()
-  const wasSearchingRef = useRef(false)
-  useEffect(() => {
-    if (!searching && wasSearchingRef.current && !lastSearchWasAppend) {
-      setTimeout(() => {
-        setResultKey((k) => String(Number(k) + 1))
-        if (!reducedMotion) {
-          setCountPulse(true)
-          setTimeout(() => setCountPulse(false), 300)
-        }
-      }, 0)
-    }
-    wasSearchingRef.current = searching
-  }, [searching, reducedMotion, lastSearchWasAppend])
 
   // The search bar is pinned, so a new search can start deep in the old results
   const lastFiltersRef = useRef(filters)
@@ -132,12 +96,11 @@ export default function CardGrid() {
 
   const renderCardGrid = (sectionCards: typeof cards) => (
     <div className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-3">
-      {sectionCards.map((card, i) => (
+      {sectionCards.map((card) => (
         <CardTile
           // Language in the key resets a tile's picked/alt art, which carries its own text and image
           key={`${card.id}-${preferredLanguage}-${imageLanguage}`}
           card={card}
-          index={i}
         />
       ))}
       {searching && sectionCards.length === 0 && Array.from({ length: 12 }, (_, i) => (
@@ -151,7 +114,7 @@ export default function CardGrid() {
       <QuickFilters />
 
       <div className="flex items-center justify-between mb-3">
-        <span className={`text-sm text-slate-600 dark:text-[#94a3b8] transition-all ${countPulse && !reducedMotion ? 'scale-110' : 'scale-100'}`} style={{ transition: 'transform 150ms var(--ease-out-quart)' }}>
+        <span className="text-sm text-slate-600 dark:text-[#94a3b8]">
           {searchLoading && cards.length === 0 ? (
             'Searching...'
           ) : (
@@ -162,14 +125,12 @@ export default function CardGrid() {
           )}
           </span>
         </div>
-      <div key={resultKey} className="animate-[fadeIn_150ms_var(--ease-out-quart)_both]">
-        {renderCardGrid(cards)}
-      </div>
+      {renderCardGrid(cards)}
 
       {cards.length === 0 && !searching && (
         <div className="mt-16 text-center animate-[fadeInUp_200ms_var(--ease-out-quart)_both]">
           <div className="flex justify-center mb-3">
-            <svg className="w-12 h-12 text-slate-300 dark:text-[#3a3d4a] animate-[emptyPulse_3s_ease-in-out_infinite]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+            <svg className="w-12 h-12 text-slate-300 dark:text-[#3a3d4a]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
             </svg>
           </div>

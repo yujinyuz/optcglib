@@ -329,7 +329,7 @@ export default function HelpModal({ isOpen, onClose }: HelpModalProps) {
   )
 }
 
-/* ── Help section with stagger ────────────────────────────── */
+/* ── Help section ────────────────────────────── */
 
 function HelpSection({ icon, title, children }: {
   icon: React.ReactNode
