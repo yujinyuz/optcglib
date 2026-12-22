@@ -22,6 +22,7 @@ seed:
 cpdb:
 	cd app && npm run db
 
-# Scrape Yuyu-tei prices into app/public/prices.json (all sets, or: just prices op16 st21)
+# Scrape Yuyu-tei prices into app/public/prices.json and commit it if changed (all sets, or: just prices op16 st21)
 prices *sets:
 	python3 scrape_prices.py {{ if sets == "" { "" } else { "--sets " + sets } }}
+	git diff --quiet HEAD -- app/public/prices.json || git commit -m "chore: update prices" -- app/public/prices.json
