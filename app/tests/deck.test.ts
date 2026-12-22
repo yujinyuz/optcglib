@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { changeCount, exportDeckList, fitGrid, formatDeckList, parseDeckList, openDeck, swapArts } from '../src/lib/deck.ts';
+import { changeCount, deckWarnings, exportDeckList, fitGrid, formatDeckList, groupDeck, parseDeckList, openDeck, swapArts } from '../src/lib/deck.ts';
 
 test('parseDeckList reads NxID lines, merges repeats, reports bad lines', () => {
   const { entries, invalid } = parseDeckList('1xOP14-001\r\n4xop16-002\n\n 2 x OP16-002 \n0xOP01-001\nhello\n4xST10-005_p1');
@@ -55,7 +55,8 @@ test('changeCount from search bumps one alt-art row, or adds a new card', () => 
 
 test('swapArts merges into a row that already has the new art, and drops the old pick', () => {
   const deck = parseDeckList('2xOP16-002@op16/1\n1xOP14-001@op14/1\n2xOP16-002_P1').entries;
-  assert.equal(formatDeckList(swapArts(deck, new Map([['OP16-002', 'OP16-002_P1']]))), '4xOP16-002_P1\n1xOP14-001@op14/1');
+  assert.equal(formatDeckList(swapArts(deck, new Map([['OP16-002', { id: 'OP16-002_P1' }]]))), '4xOP16-002_P1\n1xOP14-001@op14/1');
+  assert.equal(formatDeckList(swapArts(deck, new Map([['OP14-001', { id: 'OP14-001_P2', cid: 'op14/9' }]]))), '2xOP16-002@op16/1\n1xOP14-001_P2@op14/9\n2xOP16-002_P1');
 });
 
 test('openDeck picks the saved deck a list belongs to, or none for a shared one', () => {
@@ -67,4 +68,29 @@ test('openDeck picks the saved deck a list belongs to, or none for a shared one'
   assert.deepEqual(openDeck(decks, 'Blue', '2xOP01-001'), { name: null, text: '2xOP01-001' });
   assert.equal(openDeck(decks, 'Blue', 'broken').name, null); // must not wipe a deck
   assert.equal(openDeck(new Map([['My deck', '']]), null, '2xOP01-001').name, 'My deck');
+});
+
+const card = (name: string, category: string, cost: number, colors: string[], effect = '') => ({ name, category, cost, colors, effect });
+const ruleCards = {
+  'L-1': card('Zoro', 'Leader', 5, ['Red']), 'C-1': card('Nami', 'Character', 1, ['Red']), 'C-1_P1': card('Nami', 'Character', 1, ['Red']),
+  'C-2': card('Kaido', 'Character', 10, ['Purple']), 'E-1': card('Punch', 'Event', 2, ['Red']),
+  'C-3': card('Pacifista', 'Character', 4, ['Red'], 'you may have any number of this card in your deck.'),
+  'C-4': card('パシフィスタ', 'Character', 4, ['Red'], 'このカードはデッキに何枚でも入れる事ができる。'), 'X-1': null,
+};
+const warn = (list: string) => deckWarnings(parseDeckList(list).entries, ruleCards);
+
+test('groupDeck puts the leader first, sorts by cost and skips unknown cards', () => {
+  const groups = groupDeck(parseDeckList('1xE-1\n4xC-2\n2xC-1\n1xL-1\n1xX-1').entries, ruleCards);
+  assert.deepEqual(groups.map((g) => [g.category, g.count, g.entries.map((e) => e.id)]),
+    [['Leader', 1, ['L-1']], ['Character', 6, ['C-1', 'C-2']], ['Event', 1, ['E-1']]]);
+});
+
+test('deckWarnings checks leader, size, copies across arts and colors', () => {
+  assert.deepEqual(warn('1xL-1\n4xC-1'), []);
+  assert.deepEqual(warn('4xC-2'), ['No leader']);
+  assert.deepEqual(warn('2xL-1'), ['2 leaders (max 1)']);
+  assert.deepEqual(warn('1xL-1\n3xC-1\n2xC-1_P1'), ['5 copies of Nami (max 4)']);
+  assert.deepEqual(warn('1xL-1\n1xC-2'), ["Not in the leader's colors: Kaido"]);
+  assert.deepEqual(warn('1xL-1\n25xC-3\n25xC-4'), []); // cards that lift the copy limit, in either language
+  assert.deepEqual(warn('1xL-1\n51xC-3'), ['1 over the 50-card limit']);
 });

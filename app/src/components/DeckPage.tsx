@@ -3,8 +3,8 @@ import { useSearchParams } from 'react-router-dom'
 import { getCardById, getCardVariants, queryCards } from '../db'
 import { getNextArt } from '../lib/art'
 import { useAppStore } from '../store'
-import { convert, CURRENCIES, formatMoney, latestPrice, parseRate, printingFor, usePrices, yen, type ArtVariant, type Currency } from '../lib/prices'
-import { baseOf, changeCount, exportDeckList, fitGrid, formatDeckList, openDeck, parseDeckList, swapArts, type DeckEntry } from '../lib/deck'
+import { artFor, convert, CURRENCIES, formatMoney, latestPrice, parseRate, priciest, printingFor, usePrices, yen, type ArtVariant, type Currency } from '../lib/prices'
+import { baseOf, changeCount, deckWarnings, exportDeckList, fitGrid, formatDeckList, groupDeck, openDeck, parseDeckList, swapArts, type DeckEntry } from '../lib/deck'
 import type { Card } from '../types'
 import { getExternalImageUrl } from '../utils'
 import CardCard from './CardCard'
@@ -40,10 +40,11 @@ const loadRates = (): Partial<Record<Currency, string>> => {
   }
 }
 
-const button = 'px-3 py-1.5 text-sm font-medium rounded-lg border border-slate-200 dark:border-[#2e303a] hover:bg-slate-100 dark:hover:bg-[#1a1d2e] disabled:opacity-40'
-const stepButton = 'w-8 h-8 rounded-lg text-lg leading-none font-bold bg-slate-100 dark:bg-[#25283a] hover:bg-slate-200 dark:hover:bg-[#2e303a] active:scale-95'
+const button = 'px-3 py-1.5 min-h-11 sm:min-h-0 text-sm font-medium rounded-lg border border-slate-200 dark:border-[#2e303a] hover:bg-slate-100 dark:hover:bg-[#1a1d2e] disabled:opacity-40'
+const menuItem = 'block w-full px-3 py-2 min-h-11 sm:min-h-0 text-left text-sm hover:bg-slate-100 dark:hover:bg-[#25283a] disabled:opacity-40'
+const stepButton = 'min-w-0 w-11 h-11 sm:w-8 sm:h-8 rounded-lg text-lg leading-none font-bold bg-slate-100 dark:bg-[#25283a] hover:bg-slate-200 dark:hover:bg-[#2e303a] active:scale-95'
 
-const field = 'text-base sm:text-sm rounded-lg px-2 py-1.5 bg-white dark:bg-[#1a1d2e] border border-slate-200 dark:border-[#2e303a]'
+const field = 'min-h-11 sm:min-h-0 text-base sm:text-sm rounded-lg px-2 py-1.5 bg-white dark:bg-[#1a1d2e] border border-slate-200 dark:border-[#2e303a]'
 
 /** Deck builder: search to add cards, -/+ to adjust, share via URL (?list=...) or import from clipboard. */
 export default function DeckPage() {
@@ -59,8 +60,13 @@ export default function DeckPage() {
   const [query, setQuery] = useState('')
   const [resultsOpen, setResultsOpen] = useState(false)
   const searchRef = useRef<HTMLDivElement>(null)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menuRef = useRef<HTMLDivElement>(null)
+  const menuButtonRef = useRef<HTMLButtonElement>(null)
   const [results, setResults] = useState<Card[]>([])
-  const [message, setMessage] = useState('')
+  const [message, setMessage] = useState<{ text: string; undo?: { before: DeckEntry[]; after: DeckEntry[] } } | null>(null)
+  const latestEntries = useRef(entries) // for replaceDeck after an await
+  useEffect(() => { latestEntries.current = entries }, [entries])
   const [view, setView] = useState(() => localStorage.getItem(VIEW_KEY) === 'grid' ? 'grid' : 'compact')
 
   const [showPrices, setShowPrices] = useState(() => localStorage.getItem(PRICES_KEY) === '1')
@@ -75,7 +81,6 @@ export default function DeckPage() {
   const show = (amount: number) => format(toLocal(amount))
 
   const text = formatDeckList(entries)
-  const deckLabel = active === null ? 'this shared deck' : `"${active}"`
   const total = entries.reduce((sum, e) => sum + e.count, 0)
   const [variants, setVariants] = useState<Record<string, ArtVariant[]>>({})
   const printingOf = (e: DeckEntry) => printingFor(prices, e.id, variants[baseOf(e.id)], e.cid)
@@ -87,6 +92,14 @@ export default function DeckPage() {
   // Convert per copy, so the card prices shown add up to the total
   const localDeckPrice = entries.reduce((sum, e) => sum + toLocal(priceOf(e) ?? 0) * e.count, 0)
   const unpriced = entries.filter((e) => priceOf(e) === undefined).reduce((sum, e) => sum + e.count, 0)
+  const groups = groupDeck(entries, cards)
+  const leaders = groups.find((g) => g.category === 'Leader')
+  const mainGroups = groups.filter((g) => g !== leaders)
+  const mainCount = total - (leaders?.count ?? 0)
+  // Wait for every card, or a loading deck would claim it has no leader
+  const warnings = entries.length > 0 && entries.every((e) => e.id in cards) ? deckWarnings(entries, cards) : []
+  const curve = Array.from({ length: 11 }, (_, cost) => mainGroups.flatMap((g) => g.entries)
+    .filter((e) => Math.min(cards[e.id]!.cost ?? 0, 10) === cost).reduce((sum, e) => sum + e.count, 0))
   const missing = entries.filter((e) => cards[e.id] === null).map((e) => e.id)
 
   // Keep the URL shareable and autosave the open deck on this device
@@ -136,15 +149,16 @@ export default function DeckPage() {
     return () => { cancelled = true; clearTimeout(timer) }
   }, [query, preferredLanguage, imageLanguage])
 
-  // Tap outside the search box/results to close the dropdown (phones have no Escape key)
+  // Tap outside the search results or deck menu to close them (phones have no Escape key)
   useEffect(() => {
-    if (!resultsOpen) return
+    if (!resultsOpen && !menuOpen) return
     const onDown = (e: PointerEvent) => {
       if (!searchRef.current?.contains(e.target as Node)) setResultsOpen(false)
+      if (!menuRef.current?.contains(e.target as Node)) setMenuOpen(false)
     }
     document.addEventListener('pointerdown', onDown)
     return () => document.removeEventListener('pointerdown', onDown)
-  }, [resultsOpen])
+  }, [resultsOpen, menuOpen])
 
   const [shot, setShot] = useState(false)
   const [viewport, setViewport] = useState({ w: window.innerWidth, h: window.innerHeight })
@@ -162,8 +176,19 @@ export default function DeckPage() {
   }, [shot])
 
   const flash = (msg: string) => {
-    setMessage(msg)
-    setTimeout(() => setMessage(''), 2500)
+    const next = { text: msg }
+    setMessage(next)
+    setTimeout(() => setMessage((m) => (m === next ? null : m)), 2500)
+  }
+
+  // Undo is offered until the deck changes again, so it can't wipe later edits
+  const replaceDeck = (update: (prev: DeckEntry[]) => DeckEntry[], msg: string) => {
+    const before = latestEntries.current
+    const after = update(before)
+    const next = { text: msg, undo: { before, after } }
+    setEntries(after)
+    setMessage(next)
+    setTimeout(() => setMessage((m) => (m === next ? null : m)), 10000)
   }
 
   const change = (card: Pick<Card, 'id'> & Partial<Card>, delta: number) => {
@@ -177,18 +202,29 @@ export default function DeckPage() {
     if (!next) return
     const id = next.id.toUpperCase()
     setCards((prev) => ({ ...prev, [id]: next }))
-    setEntries((prev) => swapArts(prev, new Map([[entry.id, id]])))
+    setEntries((prev) => swapArts(prev, new Map([[entry.id, { id }]])))
   }
 
-  // Every card with alt art goes to its first alt; if they're all on alts already, back to base
-  const withAlts = entries.filter((e) => cards[e.id]?.has_parallel)
-  const anyBase = withAlts.some((e) => e.id === baseOf(e.id))
-  const toggleAlts = async () => {
-    const swaps = await Promise.all(withAlts.filter((e) => (e.id === baseOf(e.id)) === anyBase).map(async (e) =>
-      [e.id, anyBase ? await getNextArt(cards[e.id]!, preferredLanguage, imageLanguage) : await getCardById(baseOf(e.id), preferredLanguage, imageLanguage)] as const))
-    const next = new Map(swaps.flatMap(([from, card]) => (card ? [[from, card] as const] : [])))
-    setCards((prev) => ({ ...prev, ...Object.fromEntries([...next.values()].map((c) => [c.id.toUpperCase(), c])) }))
-    setEntries((prev) => swapArts(prev, new Map([...next].map(([from, c]) => [from, c.id.toUpperCase()]))))
+  // Every card goes to its priciest listing and that listing's art (first alt when unpriced); if all are there already, back to base
+  const blingable = entries.filter((e) => cards[e.id] && (cards[e.id]!.has_parallel || priciest(prices, baseOf(e.id))))
+  const isMaxed = (e: DeckEntry) => {
+    const top = priciest(prices, baseOf(e.id))
+    return top ? e.cid === top.cid : e.id !== baseOf(e.id)
+  }
+  const allMaxed = blingable.length > 0 && blingable.every(isMaxed)
+  const toggleBling = async () => {
+    const swaps = await Promise.all(blingable.filter((e) => allMaxed || !isMaxed(e)).map(async (e) => {
+      const base = baseOf(e.id)
+      const top = allMaxed ? undefined : priciest(prices, base)
+      let card: Card | null
+      if (allMaxed || top) {
+        const id = top ? artFor(prices, top, (await getCardVariants(base)).variants) : base
+        card = await getCardById((id ?? e.id).toUpperCase(), preferredLanguage, imageLanguage)
+      } else card = await getNextArt(cards[e.id]!, preferredLanguage, imageLanguage)
+      return [e.id, card ?? cards[e.id]!, top?.cid] as const
+    }))
+    setCards((prev) => ({ ...prev, ...Object.fromEntries(swaps.map(([, c]) => [c.id.toUpperCase(), c])) }))
+    replaceDeck((prev) => swapArts(prev, new Map(swaps.map(([from, c, cid]) => [from, { id: c.id.toUpperCase(), cid }]))), allMaxed ? 'Switched to base arts' : 'Deck maxed out')
   }
 
   const showDeck = (decks: Map<string, string>, name: string) => {
@@ -230,9 +266,7 @@ export default function DeckPage() {
     if (!clip) return
     const parsed = parseDeckList(clip)
     if (!parsed.entries.length) return flash('No deck list found in clipboard')
-    if (entries.length && !window.confirm(`Replace the cards in ${deckLabel}?`)) return
-    setEntries(parsed.entries)
-    flash(parsed.invalid.length ? `Imported, skipped: ${parsed.invalid.join(', ')}` : `Imported ${parsed.entries.length} cards`)
+    replaceDeck(() => parsed.entries, parsed.invalid.length ? `Imported, skipped: ${parsed.invalid.join(', ')}` : `Imported ${parsed.entries.length} cards`)
   }
 
   const copy = async (what: 'link' | 'list') => {
@@ -266,7 +300,7 @@ export default function DeckPage() {
         value={printingOf(e)?.cid}
         onChange={(ev) => { const cid = ev.target.value; setEntries((prev) => prev.map((x) => (x.id === e.id ? { ...x, cid } : x))) }}
         aria-label={`Price for ${cards[e.id]?.name ?? e.id}`}
-        className="w-full text-base sm:text-xs tabular-nums rounded py-0.5 text-slate-600 dark:text-[#94a3b8] bg-white dark:bg-[#1a1d2e] border border-slate-200 dark:border-[#2e303a]"
+        className="w-full min-h-11 sm:min-h-0 truncate text-base sm:text-xs tabular-nums rounded py-0.5 text-slate-600 dark:text-[#94a3b8] bg-white dark:bg-[#1a1d2e] border border-slate-200 dark:border-[#2e303a]"
       >
         {printings.map((p) => <option key={p.cid} value={p.cid}>{show(latestPrice(p))} · {p.rarity} · {p.name_en ?? p.name}</option>)}
       </select>
@@ -312,8 +346,22 @@ export default function DeckPage() {
     </>
   )
 
+  const compactCard = (e: DeckEntry, card: Card) => (
+    <div key={e.id} className="flex flex-col gap-1">
+      <button
+        className="relative aspect-[5/7] rounded-lg overflow-hidden bg-slate-100 dark:bg-[#1a1d2e] hover:-translate-y-0.5 transition-transform"
+        onClick={() => useAppStore.getState().setSelectedCard(card)}
+        aria-label={card.name}
+      >
+        {tile(e, card)}
+      </button>
+      <div className="flex items-center justify-center gap-1">{controls(e, card, true)}</div>
+      {priceLabel(e)}
+    </div>
+  )
+
   if (shot) {
-    const shown = entries.filter((e) => cards[e.id])
+    const shown = groups.flatMap((g) => g.entries)
     const withPrice = showPrices && !!prices
     // 8px padding each side, 6px gap, up to 3 text lines (number, price, subtotal): grow cards until the whole deck just fits the screen
     // The price summary takes 48px (two 20px lines and an 8px gap)
@@ -392,79 +440,138 @@ export default function DeckPage() {
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <select className={`${field} max-w-48`} value={active ?? ''} onChange={(e) => switchDeck(e.target.value)} aria-label="Deck">
+      <div className="flex items-center gap-2">
+        <select className={`${field} flex-1 sm:flex-none sm:w-56 min-w-0 truncate font-medium`} value={active ?? ''} onChange={(e) => switchDeck(e.target.value)} aria-label="Deck">
           {active === null && <option value="" disabled>Shared deck (not saved)</option>}
           {names.map((name) => <option key={name} value={name}>{name}</option>)}
         </select>
-        <button className={button} onClick={saveAs}>Save as…</button>
-        <button className={button} disabled={active === null} onClick={deleteDeck}>Delete deck</button>
-        <button className={button} onClick={importFromClipboard}>Import from clipboard</button>
-        <button className={button} disabled={!entries.length} onClick={() => copy('link')}>Copy share link</button>
-        <button className={button} disabled={!entries.length} onClick={() => copy('list')}>Copy list</button>
-        <button className={button} disabled={!entries.length} onClick={() => { if (window.confirm(`Clear all cards from ${deckLabel}?`)) setEntries([]) }}>Clear</button>
-        <button className={button} disabled={!entries.length} onClick={() => setShot(true)} title="Tap anywhere or press Esc to exit">Screenshot mode</button>
-        <span className="text-sm text-slate-600 dark:text-[#94a3b8]">
-          <span className="font-medium text-slate-900 dark:text-white">{total}</span> cards
-        </span>
-        <button className={button} aria-pressed={showPrices} disabled={!prices} onClick={togglePrices}>
-          {showPrices ? 'Hide prices' : 'Show prices'}
+        {active === null && <button className={button} onClick={saveAs}>Save</button>}
+        <button className={button} disabled={!entries.length} onClick={() => copy('link')}>Share</button>
+        <div
+          className="relative"
+          ref={menuRef}
+          onKeyDown={(e) => { if (e.key === 'Escape' && menuOpen) { setMenuOpen(false); menuButtonRef.current?.focus() } }}
+        >
+          <button ref={menuButtonRef} className={button} aria-expanded={menuOpen} aria-controls="deck-menu" onClick={() => setMenuOpen(!menuOpen)}>More</button>
+          {menuOpen && (
+            <div
+              id="deck-menu"
+              className="absolute right-0 sm:right-auto sm:left-0 top-full z-30 mt-1 w-56 py-1 rounded-lg shadow-lg border border-slate-200 dark:border-[#2e303a] bg-white dark:bg-[#1a1d2e]"
+              onClick={() => setMenuOpen(false)}
+            >
+              <button className={menuItem} onClick={saveAs}>Save as…</button>
+              <button className={menuItem} onClick={importFromClipboard}>Import from clipboard</button>
+              <button className={menuItem} disabled={!entries.length} onClick={() => copy('list')}>Copy list</button>
+              <button className={menuItem} disabled={!entries.length} onClick={() => setShot(true)} title="Tap anywhere or press Esc to exit">Screenshot mode</button>
+              <div className="my-1 border-t border-slate-200 dark:border-[#2e303a]" />
+              <button className={`${menuItem} text-red-700 dark:text-red-400`} disabled={!entries.length} onClick={() => replaceDeck(() => [], 'Cards cleared')}>Clear cards</button>
+              <button className={`${menuItem} text-red-700 dark:text-red-400`} disabled={active === null} onClick={deleteDeck}>Delete deck</button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <button className={`${button} aria-pressed:bg-slate-200 dark:aria-pressed:bg-[#2e303a]`} aria-pressed={showPrices} disabled={!prices} onClick={togglePrices}>Prices</button>
+        <button className={button} disabled={!blingable.length} onClick={toggleBling}>
+          {allMaxed ? 'Use base arts' : 'Max bling'}
         </button>
-        {showPrices && prices && (
-          <select className={field} value={currency} onChange={(e) => pickCurrency(e.target.value as Currency)} aria-label="Currency">
-            {['JPY', ...Object.keys(CURRENCIES)].map((c) => <option key={c}>{c}</option>)}
-          </select>
-        )}
-        {showPrices && prices && currency !== 'JPY' && (
-          <>
-            <label className="inline-flex items-center gap-1.5 text-sm text-slate-600 dark:text-[#94a3b8]">
-              Rate ¥1 =
-              <input
-                type="text"
-                inputMode="decimal"
-                autoComplete="off"
-                list={currency === 'PHP' ? 'php-rates' : undefined}
-                value={rateText}
-                onChange={(e) => changeRate(e.target.value)}
-                onFocus={(e) => e.target.select()}
-                aria-invalid={rateText.trim() !== '' && !rate}
-                placeholder={currency === 'PHP' ? '0.4' : 'rate'}
-                className={`${field} w-20 tabular-nums aria-invalid:border-red-500`}
-              />
-            </label>
-            <datalist id="php-rates">
-              {['0.2', '0.25', '0.3', '0.4'].map((r) => <option key={r} value={r} />)}
-            </datalist>
-            <label className="inline-flex items-center gap-1.5 text-sm text-slate-600 dark:text-[#94a3b8]">
-              <input type="checkbox" checked={round} onChange={toggleRound} />
-              Round off
-            </label>
-          </>
-        )}
-        <button className={button} disabled={!withAlts.length} onClick={toggleAlts}>
-          {anyBase || !withAlts.length ? 'Use alt arts' : 'Use base arts'}
-        </button>
-        {showPrices && prices && entries.length > 0 && (
-          <span className="text-sm text-slate-600 dark:text-[#94a3b8]" title={`Yuyu-Tei price of the printing selected on each card (best guess unless you pick one), as of ${prices.updated}`}>
-            <span className="font-medium text-slate-900 dark:text-white tabular-nums">{format(localDeckPrice)}</span> total
-            {rate && <span className="tabular-nums"> ({yen.format(deckPrice)})</span>}
-            {unpriced > 0 && <span className="text-amber-700 dark:text-amber-300"> ({unpriced} without price)</span>}
-            <span className="text-xs text-slate-400 dark:text-[#64748b]"> · Yuyu-Tei, {prices.updated}</span>
-          </span>
-        )}
         <span className="ml-auto inline-flex rounded-lg border border-slate-200 dark:border-[#2e303a] overflow-hidden text-sm" role="group" aria-label="View">
           {(['grid', 'compact'] as const).map((v) => (
             <button
               key={v}
               aria-pressed={view === v}
               onClick={() => pickView(v)}
-              className={`px-3 py-1.5 capitalize ${view === v ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'hover:bg-slate-100 dark:hover:bg-[#1a1d2e]'}`}
+              className={`px-3 py-1.5 min-h-11 sm:min-h-0 capitalize ${view === v ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'hover:bg-slate-100 dark:hover:bg-[#1a1d2e]'}`}
             >
               {v}
             </button>
           ))}
         </span>
-        <span role="status" className="text-sm text-emerald-600 dark:text-emerald-400">{message}</span>
+      </div>
+
+      <div className="flex flex-wrap gap-3 sm:gap-4">
+        {leaders?.entries.map((e) => <div key={e.id} className="w-28 shrink-0">{compactCard(e, cards[e.id]!)}</div>)}
+        <div className="min-w-40 flex-1 sm:max-w-md space-y-2 text-sm text-slate-600 dark:text-[#94a3b8]">
+          {leaders && <div className="card-name text-lg leading-tight text-slate-900 dark:text-white">{leaders.entries.map((e) => cards[e.id]!.name).join(', ')}</div>}
+          <div>
+            <span className="text-base font-bold tabular-nums text-slate-900 dark:text-white">{mainCount}/50</span> cards
+          </div>
+          {showPrices && prices && entries.length > 0 && (
+            <div title="Yuyu-Tei price of the printing selected on each card (best guess unless you pick one)">
+              <span className="text-base font-bold tabular-nums text-slate-900 dark:text-white">{format(localDeckPrice)}</span>
+              {rate && <span className="tabular-nums"> ({yen.format(deckPrice)})</span>}
+              {unpriced > 0 && <span className="text-amber-700 dark:text-amber-300"> · {unpriced} without price</span>}
+              <span className="block text-xs">Yuyu-Tei, {prices.updated}</span>
+            </div>
+          )}
+          {mainGroups.length > 0 && (
+            <div
+              role="img"
+              aria-label={`Cards by cost: ${curve.flatMap((n, cost) => (n ? [`${n} at ${cost === 10 ? '10 or more' : cost}`] : [])).join(', ')}`}
+              className="flex gap-0.5 sm:gap-1 max-w-72 text-center text-xs leading-4 tabular-nums"
+            >
+              {curve.map((n, cost) => (
+                <div key={cost} className={`min-w-0 ${cost === 10 ? 'flex-[1.6]' : 'flex-1'}`}>
+                  <div className="h-14 flex flex-col justify-end">
+                    {n > 0 && <>{n}<div className="rounded-sm bg-slate-400 dark:bg-slate-500" style={{ height: `${(n / Math.max(...curve)) * 40}px` }} /></>}
+                  </div>
+                  <div className="border-t border-slate-200 dark:border-[#2e303a]">{cost === 10 ? '10+' : cost}</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {warnings.length > 0 && (
+        <ul aria-label="Deck problems" className="text-sm text-amber-700 dark:text-amber-300">
+          {warnings.map((w) => <li key={w}>⚠ {w}</li>)}
+        </ul>
+      )}
+
+      {showPrices && prices && (
+        <div className="flex flex-wrap items-center gap-2">
+          <select className={field} value={currency} onChange={(e) => pickCurrency(e.target.value as Currency)} aria-label="Currency">
+            {['JPY', ...Object.keys(CURRENCIES)].map((c) => <option key={c}>{c}</option>)}
+          </select>
+          {currency !== 'JPY' && (
+            <>
+              <label className="inline-flex items-center gap-1.5 text-sm text-slate-600 dark:text-[#94a3b8]">
+                Rate ¥1 =
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  list={currency === 'PHP' ? 'php-rates' : undefined}
+                  value={rateText}
+                  onChange={(e) => changeRate(e.target.value)}
+                  onFocus={(e) => e.target.select()}
+                  aria-invalid={rateText.trim() !== '' && !rate}
+                  placeholder={currency === 'PHP' ? '0.4' : 'rate'}
+                  className={`${field} w-20 tabular-nums aria-invalid:border-red-500`}
+                />
+              </label>
+              <datalist id="php-rates">
+                {['0.2', '0.25', '0.3', '0.4'].map((r) => <option key={r} value={r} />)}
+              </datalist>
+              <label className="inline-flex items-center gap-1.5 text-sm text-slate-600 dark:text-[#94a3b8]">
+                <input type="checkbox" checked={round} onChange={toggleRound} />
+                Round off
+              </label>
+            </>
+          )}
+        </div>
+      )}
+
+      {/* Fixed, so feedback shows wherever the page is scrolled */}
+      <div role="status" className="fixed inset-x-0 bottom-6 z-40 flex justify-center px-4 pointer-events-none">
+        {message && <span className="flex items-center gap-3 pointer-events-auto px-4 py-2 rounded-lg shadow-lg text-sm font-medium bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900">
+          {message.text}
+          {message.undo?.after === entries && (
+            <button className="-my-2 min-h-11 px-2 font-bold underline" onClick={() => { setEntries(message.undo!.before); setMessage(null) }}>Undo</button>
+          )}
+        </span>}
       </div>
 
       {missing.length > 0 && (
@@ -472,42 +579,34 @@ export default function DeckPage() {
       )}
 
       {entries.length === 0 && (
-        <div className="mt-12 text-center text-sm text-slate-500 dark:text-[#64748b]">
-          Search above to add cards, or import a list like <code>4xOP16-002</code> from your clipboard.
+        <div className="mt-12 text-center text-sm text-slate-600 dark:text-[#94a3b8]">
+          <p>Search above to add cards, or copy a list like <code>4xOP16-002</code> and import it.</p>
+          <button className={`${button} mt-3 text-slate-900 dark:text-white`} onClick={importFromClipboard}>Import from clipboard</button>
         </div>
       )}
 
-      {view === 'grid' ? (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
-          {entries.map((e) => cards[e.id] && (
-            <div key={e.id} className="flex flex-col gap-1.5">
-              <CardCard card={cards[e.id]!} />
-              <div className="flex items-center justify-center gap-3">{controls(e, cards[e.id]!)}</div>
-              {priceLabel(e)}
+      {mainGroups.map((g) => (
+        <section key={g.category} className="space-y-2">
+          <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+            {g.category === 'Don' ? 'DON!!' : `${g.category}s`} <span className="font-normal tabular-nums text-slate-600 dark:text-[#94a3b8]">{g.count}</span>
+          </h2>
+          {view === 'grid' ? (
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
+              {g.entries.map((e) => (
+                <div key={e.id} className="flex flex-col gap-1.5">
+                  <CardCard card={cards[e.id]!} />
+                  <div className="flex items-center justify-center gap-3">{controls(e, cards[e.id]!)}</div>
+                  {priceLabel(e)}
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
-      ) : (
-        <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-8 xl:grid-cols-10 gap-2">
-          {entries.map((e) => {
-            const card = cards[e.id]
-            if (!card) return null
-            return (
-              <div key={e.id} className="flex flex-col gap-1">
-                <button
-                  className="relative aspect-[5/7] rounded-lg overflow-hidden bg-slate-100 dark:bg-[#1a1d2e] hover:-translate-y-0.5 transition-transform"
-                  onClick={() => useAppStore.getState().setSelectedCard(card)}
-                  aria-label={card.name}
-                >
-                  {tile(e, card)}
-                </button>
-                <div className="flex items-center justify-center gap-1">{controls(e, card, true)}</div>
-                {priceLabel(e)}
-              </div>
-            )
-          })}
-        </div>
-      )}
+          ) : (
+            <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-8 xl:grid-cols-10 gap-2">
+              {g.entries.map((e) => compactCard(e, cards[e.id]!))}
+            </div>
+          )}
+        </section>
+      ))}
     </div>
   )
 }

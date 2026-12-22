@@ -49,6 +49,10 @@ export const latestPrice = (e: PriceEntry) => e.h[e.h.length - 1][1]
 const cheapest = (entries: PriceEntry[]): PriceEntry | undefined =>
   entries.reduce<PriceEntry | undefined>((min, e) => (min && latestPrice(min) <= latestPrice(e) ? min : e), undefined)
 
+/** The highest-priced listing of a card, any art. */
+export const priciest = (data: PriceData | null, baseId: string): PriceEntry | undefined =>
+  data?.cards[baseId]?.reduce((max, e) => (latestPrice(e) > latestPrice(max) ? e : max))
+
 const byNumber = new Intl.Collator('en', { numeric: true }).compare
 const isAlt = (id: string) => /_P/i.test(id) // _R ids are reprints of the regular art
 /** Listing prefixes for the art's packs: "... [EB-01]" -> eb01. Empty for promos. */

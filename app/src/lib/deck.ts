@@ -1,3 +1,5 @@
+import { ALL_CATEGORIES, type Card } from '../types.ts'
+
 export interface DeckEntry {
   count: number
   id: string
@@ -60,9 +62,9 @@ export function changeCount(entries: DeckEntry[], id: string, delta: number): De
   return entries.map((e) => (e === row ? { ...e, count: e.count + delta } : e)).filter((e) => e.count > 0)
 }
 
-/** Change arts (old id -> new id). Drops the picked listing, and merges rows that end up with the same art. */
-export function swapArts(entries: DeckEntry[], swaps: Map<string, string>): DeckEntry[] {
-  const next = entries.map((e) => (swaps.has(e.id) ? { count: e.count, id: swaps.get(e.id)! } : e))
+/** Change arts (old id -> new art). Replaces the picked listing with the new art's, if any, and merges rows that end up with the same art. */
+export function swapArts(entries: DeckEntry[], swaps: Map<string, Omit<DeckEntry, 'count'>>): DeckEntry[] {
+  const next = entries.map((e) => (swaps.has(e.id) ? { count: e.count, ...swaps.get(e.id)! } : e))
   return parseDeckList(formatDeckList(next)).entries
 }
 
@@ -78,4 +80,38 @@ export function openDeck(decks: Map<string, string>, active: string | null, link
   const match = [...decks].find(([, list]) => normalize(list) === text)
   if (match) return { name: match[0], text }
   return { name: saved ? null : current, text }
+}
+
+type RuleCard = Pick<Card, 'name' | 'category' | 'cost' | 'colors' | 'effect'>
+type RuleCards = Record<string, RuleCard | null | undefined>
+
+/** The deck split by category (leader first), each sorted by cost. Rows whose card isn't loaded are left out. */
+export function groupDeck(entries: DeckEntry[], cards: RuleCards): { category: string; count: number; entries: DeckEntry[] }[] {
+  return ALL_CATEGORIES.map((category) => {
+    const rows = entries.filter((e) => cards[e.id]?.category === category)
+      .sort((a, b) => (cards[a.id]!.cost ?? 0) - (cards[b.id]!.cost ?? 0) || a.id.localeCompare(b.id))
+    return { category, count: rows.reduce((sum, e) => sum + e.count, 0), entries: rows }
+  }).filter((g) => g.entries.length > 0)
+}
+
+// The effect comes in the chosen language
+const anyNumber = (card?: RuleCard | null) => /any number of this card in your deck|デッキに何枚でも入れ/.test(card?.effect ?? '')
+
+/** What breaks the basic deck rules: one leader, 50 cards, 4 copies, leader's colors. shortcut: ignores limits printed on leaders (e.g. OP12-001) and the banned list, add when players ask. */
+export function deckWarnings(entries: DeckEntry[], cards: RuleCards): string[] {
+  const leaders = entries.filter((e) => cards[e.id]?.category === 'Leader')
+  const main = entries.filter((e) => !leaders.includes(e))
+  const count = (rows: DeckEntry[]) => rows.reduce((sum, e) => sum + e.count, 0)
+  const warnings: string[] = []
+  if (!leaders.length) warnings.push('No leader')
+  if (count(leaders) > 1) warnings.push(`${count(leaders)} leaders (max 1)`)
+  if (count(main) > 50) warnings.push(`${count(main) - 50} over the 50-card limit`)
+  for (const base of new Set(main.map((e) => baseOf(e.id)))) {
+    const rows = main.filter((e) => baseOf(e.id) === base) // every art counts toward the same limit
+    if (count(rows) > 4 && !anyNumber(cards[rows[0].id])) warnings.push(`${count(rows)} copies of ${cards[rows[0].id]?.name ?? base} (max 4)`)
+  }
+  const colors = leaders.flatMap((e) => cards[e.id]!.colors)
+  const offColor = new Set(main.filter((e) => cards[e.id] && !cards[e.id]!.colors.some((c) => colors.includes(c))).map((e) => cards[e.id]!.name))
+  if (leaders.length && offColor.size) warnings.push(`Not in the leader's colors: ${[...offColor].join(', ')}`)
+  return warnings
 }
