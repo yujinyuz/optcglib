@@ -4,7 +4,7 @@ import { getCardById, getCardVariants, queryCards } from '../db'
 import { getNextArt } from '../lib/art'
 import { useAppStore } from '../store'
 import { convert, CURRENCIES, formatMoney, latestPrice, parseRate, printingFor, usePrices, yen, type ArtVariant, type Currency } from '../lib/prices'
-import { baseOf, exportDeckList, fitGrid, formatDeckList, parseDeckList, type DeckEntry } from '../lib/deck'
+import { baseOf, changeCount, exportDeckList, fitGrid, formatDeckList, parseDeckList, replacesSaved, swapArts, type DeckEntry } from '../lib/deck'
 import type { Card } from '../types'
 import { getExternalImageUrl } from '../utils'
 import CardCard from './CardCard'
@@ -75,11 +75,18 @@ export default function DeckPage() {
   const unpriced = entries.filter((e) => priceOf(e) === undefined).reduce((sum, e) => sum + e.count, 0)
   const missing = entries.filter((e) => cards[e.id] === null).map((e) => e.id)
 
+  // A shared link must not overwrite the deck saved here: ask on the first edit
+  const [opened] = useState(() => ({ text, saving: replacesSaved(text, localStorage.getItem(STORAGE_KEY)) ? 'ask' : 'yes' }))
+  const saving = useRef(opened.saving)
+
   // Keep the URL shareable and remember the last deck on this device
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, text)
     setParams(text ? { list: text } : {}, { replace: true })
-  }, [text, setParams])
+    if (saving.current === 'ask' && text !== opened.text) {
+      saving.current = window.confirm('Replace your saved deck with this one? Cancel keeps your saved deck; this one then only lives in the link.') ? 'yes' : 'no'
+    }
+    if (saving.current === 'yes') localStorage.setItem(STORAGE_KEY, text)
+  }, [text, setParams, opened])
 
   // Languages pick the text and image, so refetch everything when either changes
   const languages = `${preferredLanguage}/${imageLanguage}`
@@ -153,12 +160,7 @@ export default function DeckPage() {
   const change = (card: Pick<Card, 'id'> & Partial<Card>, delta: number) => {
     const id = card.id.toUpperCase()
     if ('name' in card) setCards((prev) => ({ ...prev, [id]: card as Card }))
-    setEntries((prev) => {
-      // Match on base id so adding from search bumps the entry even when it shows an alt art
-      const found = prev.some((e) => baseOf(e.id) === baseOf(id))
-      const next = found ? prev.map((e) => (baseOf(e.id) === baseOf(id) ? { ...e, count: e.count + delta } : e)) : [...prev, { id, count: delta }]
-      return next.filter((e) => e.count > 0)
-    })
+    setEntries((prev) => changeCount(prev, id, delta))
   }
 
   const switchArt = async (entry: DeckEntry) => {
@@ -166,7 +168,7 @@ export default function DeckPage() {
     if (!next) return
     const id = next.id.toUpperCase()
     setCards((prev) => ({ ...prev, [id]: next }))
-    setEntries((prev) => prev.map((e) => (e.id === entry.id ? { count: e.count, id } : e)))
+    setEntries((prev) => swapArts(prev, new Map([[entry.id, id]])))
   }
 
   // Every card with alt art goes to its first alt; if they're all on alts already, back to base
@@ -177,7 +179,7 @@ export default function DeckPage() {
       [e.id, anyBase ? await getNextArt(cards[e.id]!, preferredLanguage, imageLanguage) : await getCardById(baseOf(e.id), preferredLanguage, imageLanguage)] as const))
     const next = new Map(swaps.flatMap(([from, card]) => (card ? [[from, card] as const] : [])))
     setCards((prev) => ({ ...prev, ...Object.fromEntries([...next.values()].map((c) => [c.id.toUpperCase(), c])) }))
-    setEntries((prev) => prev.map((e) => (next.has(e.id) ? { count: e.count, id: next.get(e.id)!.id.toUpperCase() } : e)))
+    setEntries((prev) => swapArts(prev, new Map([...next].map(([from, c]) => [from, c.id.toUpperCase()]))))
   }
 
   const importFromClipboard = async () => {
@@ -317,7 +319,7 @@ export default function DeckPage() {
     )
   }
 
-  const countOf = (id: string) => entries.find((e) => baseOf(e.id) === baseOf(id.toUpperCase()))?.count ?? 0
+  const countOf = (id: string) => entries.filter((e) => baseOf(e.id) === baseOf(id.toUpperCase())).reduce((sum, e) => sum + e.count, 0)
 
   return (
     <div className="px-4 sm:px-6 py-6 space-y-4">

@@ -82,7 +82,7 @@ export default defineConfig({
                 statuses: [0, 200],
               },
               expiration: {
-                maxEntries: 5000,
+                maxEntries: 10000, // above the number of card images (5,670 in Dec 2026), or saving all sets evicts the first ones
                 maxAgeSeconds: 180 * 24 * 60 * 60, // 180 days (~6 months)
               },
             },

@@ -60,8 +60,7 @@ function CardTile({ card, index }: {
     }
   }, [shown])
 
-  const switchArt = async (e: React.MouseEvent) => {
-    e.stopPropagation() // don't open the modal
+  const switchArt = async () => {
     const next = await getNextArt(shown, useAppStore.getState().preferredLanguage, useAppStore.getState().imageLanguage)
     if (next) setPicked(next)
   }
@@ -73,11 +72,10 @@ function CardTile({ card, index }: {
       style={useSpring
         ? { animation: `cardInSpring 200ms var(--ease-spring-default) ${Math.min(index * 16, 250)}ms both` }
         : undefined}
-      onClick={handleClick}
     >
       <CardCard
         card={shown}
-        disableClick
+        onOpen={handleClick}
       />
       {card.has_parallel && (
         <button

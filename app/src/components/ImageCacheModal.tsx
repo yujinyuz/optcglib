@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback, useRef } from 'react'
 import { useAppStore } from '../store'
 import { queryImageUrlsBySets, queryAllSetImageUrls } from '../db'
 import { getExternalImageUrl } from '../utils'
-import { cachedImageUrls } from '../lib/imageCache'
+import { cachedImageUrls, dropFailedImages, loadImage } from '../lib/imageCache'
 import { prefersReducedMotion } from '../lib/spring'
 
 /* ── Component ───────────────────────────────────────────────── */
@@ -90,6 +90,7 @@ export default function ImageCacheModal({ isOpen, onClose }: ImageCacheModalProp
     setCaching(true)
     setProgress(null)
     abortRef.current = false
+    const failedUrls: string[] = []
 
     try {
       const rawUrls = await queryImageUrlsBySets(selectedSets, useAppStore.getState().imageLanguage)
@@ -103,7 +104,6 @@ export default function ImageCacheModal({ isOpen, onClose }: ImageCacheModalProp
 
       const total = proxyUrls.length
       let done = 0
-      let failed = 0
       const BATCH_SIZE = 5
 
       setProgress({ total, done: 0, failed: 0 })
@@ -111,24 +111,15 @@ export default function ImageCacheModal({ isOpen, onClose }: ImageCacheModalProp
       for (let i = 0; i < proxyUrls.length; i += BATCH_SIZE) {
         if (abortRef.current) break
         const batch = proxyUrls.slice(i, i + BATCH_SIZE)
-        const results = await Promise.allSettled(batch.map((url) => fetch(url, { mode: 'no-cors' })))
+        await Promise.all(batch.map(async (url) => { if (!(await loadImage(url))) failedUrls.push(url) }))
         if (abortRef.current) break
-        results.forEach((r, idx) => {
-          const url = batch[idx]
-          if (r.status === 'rejected') {
-            console.warn('[Cache] Network error fetching:', url, r.reason)
-            failed++
-          } else if (!r.value.ok && r.value.type !== 'opaque') {
-            console.warn('[Cache] HTTP error fetching:', url, r.value.status)
-            failed++
-          }
-        })
         done = Math.min(i + BATCH_SIZE, total)
-        setProgress({ total, done, failed })
+        setProgress({ total, done, failed: failedUrls.length })
       }
     } catch {
       // error during caching
     } finally {
+      await dropFailedImages(failedUrls).catch(() => {})
       setCaching(false)
       const [urls] = await Promise.all([
         cachedImageUrls(),
@@ -329,7 +320,11 @@ export default function ImageCacheModal({ isOpen, onClose }: ImageCacheModalProp
                 />
               </div>
               <div className="text-xs text-slate-500 dark:text-[#94a3b8]">
-                {progress.done === progress.total ? (
+                {progress.done === progress.total && progress.failed > 0 ? (
+                  <span className="text-amber-700 dark:text-amber-300 font-medium">
+                    {progress.total - progress.failed} saved, {progress.failed} failed. Start caching again to retry.
+                  </span>
+                ) : progress.done === progress.total ? (
                   <span className="text-emerald-600 dark:text-emerald-400 font-medium">Done ✓</span>
                 ) : (
                   <>

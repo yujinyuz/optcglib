@@ -174,7 +174,8 @@ export function queryCards(db: Database, filters: QueryCardsFilters): { cards: u
   // Array-based filter mapping for IN/subquery filters
   const arrayFilters: { key: keyof QueryCardsFilters; buildWhere: (values: string[]) => { sql: string; params: string[] } }[] = [
     { key: 'categories', buildWhere: (vals) => ({ sql: `c.category IN (${placeholders(vals.length)})`, params: vals }) },
-    { key: 'rarities', buildWhere: (vals) => ({ sql: `c.rarity IN (${placeholders(vals.length)})`, params: vals }) },
+    // Any art of the card: SP and TR only exist as variants, which the grid hides
+    { key: 'rarities', buildWhere: (vals) => ({ sql: `c.base_id IN (SELECT base_id FROM cards WHERE rarity IN (${placeholders(vals.length)}))`, params: vals }) },
     { key: 'attributes', buildWhere: (vals) => ({ sql: `c.base_id IN (SELECT card_id FROM card_attributes WHERE attribute IN (${placeholders(vals.length)}))`, params: vals }) },
     { key: 'colors', buildWhere: (vals) => ({ sql: `c.base_id IN (SELECT card_id FROM card_colors WHERE color IN (${placeholders(vals.length)}))`, params: vals }) },
     { key: 'sets', buildWhere: (vals) => {

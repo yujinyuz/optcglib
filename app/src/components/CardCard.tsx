@@ -8,11 +8,13 @@ import ImageLoader from './ImageLoader'
 interface CardCardProps {
   card: Card
   displayName?: string
-  disableClick?: boolean
+  /** Replaces the default click/Enter action (open the card) */
+  onOpen?: () => void
 }
 
-const CardCard = memo(function CardCard({ card, displayName, disableClick }: CardCardProps) {
+const CardCard = memo(function CardCard({ card, displayName, onOpen }: CardCardProps) {
   const setSelectedCard = useAppStore((state) => state.setSelectedCard)
+  const open = onOpen ?? (() => setSelectedCard(card))
   const search = useAppStore((state) => state.filters.search)
   const loadExternalImages = useAppStore((state) => state.loadExternalImages)
   const isSlowConnection = useAppStore((state) => state.isSlowConnection)
@@ -42,9 +44,13 @@ const CardCard = memo(function CardCard({ card, displayName, disableClick }: Car
       role="button"
       aria-label={card.name}
       tabIndex={0}
-      onClick={() => { if (!disableClick) setSelectedCard(card) }}
-      onKeyDown={(e) => { if (!disableClick && (e.key === 'Enter' || e.key === ' ')) setSelectedCard(card) }}
-      className={`group relative flex flex-col rounded-xl overflow-hidden bg-white dark:bg-[#1a1d2e] shadow-md shadow-black/5 dark:shadow-white/5 hover:shadow-xl hover:shadow-black/10 dark:hover:shadow-white/10 hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-150 h-full ${disableClick ? 'cursor-default' : 'cursor-pointer'}`}
+      onClick={open}
+      onKeyDown={(e) => {
+        if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return // the image link inside handles its own keys
+        e.preventDefault() // Space would scroll the page
+        open()
+      }}
+      className={`group relative flex flex-col rounded-xl overflow-hidden bg-white dark:bg-[#1a1d2e] shadow-md shadow-black/5 dark:shadow-white/5 hover:shadow-xl hover:shadow-black/10 dark:hover:shadow-white/10 hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-150 h-full cursor-pointer`}
       style={cardStyle}
     >
       {/* Color strip */}

@@ -12,3 +12,22 @@ export async function cachedImageUrls(): Promise<Set<string>> {
   }
   return urls
 }
+
+/** Load an image the way the page does. Only an <img> can tell a real image from a proxy error page: a no-cors fetch hides the status. */
+export function loadImage(url: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const img = new Image()
+    img.onload = () => resolve(true)
+    img.onerror = () => resolve(false)
+    img.src = url
+  })
+}
+
+/** Remove images that failed to load, or the service worker would keep serving the proxy's error for 180 days. */
+export async function dropFailedImages(urls: string[]): Promise<void> {
+  if (!urls.length || !('caches' in window)) return
+  // The service worker stores a response shortly after serving it, so wait for that write
+  await new Promise((resolve) => setTimeout(resolve, 1000))
+  const cache = await caches.open('card-images') // cacheName in vite.config.ts
+  await Promise.all(urls.map((url) => cache.delete(url)))
+}

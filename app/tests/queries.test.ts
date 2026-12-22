@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { queryCards } from '../src/lib/queries.ts';
+import { ALL_RARITIES } from '../src/types.ts';
 
 const require = createRequire(import.meta.url);
 const SQL = await require('sql.js')();
@@ -47,4 +48,8 @@ test('filters narrow and paging adds up', () => {
   const page2 = queryCards(db, { hideVariants: true, limit: 50, offset: 50 }) as { cards: Row[] };
   assert.equal(page2.cards[0].id, all.cards[50].id);
   assert.ok(find({ search: '7c' }).total > 0);
+});
+
+test('every rarity filter finds cards, even rarities only alt arts have', () => {
+  for (const r of ALL_RARITIES) assert.ok(find({ rarities: [r] }).total > 0, r);
 });

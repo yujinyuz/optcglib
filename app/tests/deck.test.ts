@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { exportDeckList, fitGrid, formatDeckList, parseDeckList } from '../src/lib/deck.ts';
+import { changeCount, exportDeckList, fitGrid, formatDeckList, parseDeckList, replacesSaved, swapArts } from '../src/lib/deck.ts';
 
 test('parseDeckList reads NxID lines, merges repeats, reports bad lines', () => {
   const { entries, invalid } = parseDeckList('1xOP14-001\r\n4xop16-002\n\n 2 x OP16-002 \n0xOP01-001\nhello\n4xST10-005_p1');
@@ -39,4 +39,29 @@ test('fitGrid picks the column count giving the largest card', () => {
   assert.deepEqual(fitGrid(4, 1400, 700, 0), { cols: 4, size: 350 }); // one row beats 2x2 (250)
   const { cols, size } = fitGrid(50, 390, 800, 6);
   assert.ok(Math.ceil(50 / cols) * (size * 7 / 5) <= 800 && cols * size <= 390);
+});
+
+test('changeCount touches only the row with that art', () => {
+  const deck = parseDeckList('2xOP16-002\n2xOP16-002_P1').entries;
+  assert.equal(formatDeckList(changeCount(deck, 'OP16-002_P1', 1)), '2xOP16-002\n3xOP16-002_P1');
+  assert.equal(formatDeckList(changeCount(deck, 'OP16-002', -2)), '2xOP16-002_P1');
+});
+
+test('changeCount from search bumps one alt-art row, or adds a new card', () => {
+  const deck = parseDeckList('2xOP16-002_P1\n1xOP16-002_P2').entries;
+  assert.equal(formatDeckList(changeCount(deck, 'OP16-002', 1)), '3xOP16-002_P1\n1xOP16-002_P2');
+  assert.equal(formatDeckList(changeCount([], 'OP16-002', 1)), '1xOP16-002');
+});
+
+test('swapArts merges into a row that already has the new art, and drops the old pick', () => {
+  const deck = parseDeckList('2xOP16-002@op16/1\n1xOP14-001@op14/1\n2xOP16-002_P1').entries;
+  assert.equal(formatDeckList(swapArts(deck, new Map([['OP16-002', 'OP16-002_P1']]))), '4xOP16-002_P1\n1xOP14-001@op14/1');
+});
+
+test('replacesSaved is true only when a different, non-empty deck is saved', () => {
+  assert.equal(replacesSaved('1xOP14-001', '4xOP16-002'), true);
+  assert.equal(replacesSaved('', '4xOP16-002'), true); // a broken link must not wipe the deck either
+  assert.equal(replacesSaved('4xOP16-002', '4xOP16-002'), false);
+  assert.equal(replacesSaved('1xOP14-001', ''), false);
+  assert.equal(replacesSaved('1xOP14-001', null), false);
 });

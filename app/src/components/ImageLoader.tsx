@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { dropFailedImages } from '../lib/imageCache'
 
 interface ImageLoaderProps {
   src: string
@@ -39,7 +40,7 @@ export default function ImageLoader({ src, alt, className = '', onClick }: Image
           style={{ transition: 'opacity 200ms var(--ease-out-quart)' }}
           loading="lazy"
           onLoad={() => setLoaded(true)}
-          onError={() => setError(true)}
+          onError={() => { setError(true); dropFailedImages([src]).catch(() => {}) }}
           onClick={onClick}
         />
       )}

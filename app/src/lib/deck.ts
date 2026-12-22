@@ -52,3 +52,22 @@ export function fitGrid(n: number, w: number, h: number, gap: number, label = 0)
   }
   return best
 }
+
+/** Add `delta` copies to the row with this art. A card added from search has no row of its own when the deck holds an alt art, so that row counts. */
+export function changeCount(entries: DeckEntry[], id: string, delta: number): DeckEntry[] {
+  const row = entries.find((e) => e.id === id) ?? entries.find((e) => baseOf(e.id) === baseOf(id))
+  if (!row) return [...entries, { id, count: delta }]
+  return entries.map((e) => (e === row ? { ...e, count: e.count + delta } : e)).filter((e) => e.count > 0)
+}
+
+/** Change arts (old id -> new id). Drops the picked listing, and merges rows that end up with the same art. */
+export function swapArts(entries: DeckEntry[], swaps: Map<string, string>): DeckEntry[] {
+  const next = entries.map((e) => (swaps.has(e.id) ? { count: e.count, id: swaps.get(e.id)! } : e))
+  return parseDeckList(formatDeckList(next)).entries
+}
+
+/** Would saving `text` lose a different deck saved on this device? */
+export function replacesSaved(text: string, saved: string | null): boolean {
+  const mine = formatDeckList(parseDeckList(saved ?? '').entries)
+  return mine !== '' && mine !== text
+}
