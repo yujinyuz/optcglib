@@ -131,6 +131,9 @@ function buildQueryParams(
 
 /* ── Store ────────────────────────────────────────────────────── */
 
+/** `artLanguage`: whose art to show, else the image setting. The same id can be a different art in each (EB02-010_p2). */
+type OpenCard = Pick<Card, 'id'> & { artLanguage?: PreferredLanguage };
+
 export interface DeckPageLink {
   name: string | null;
   entries: DeckEntry[];
@@ -149,7 +152,7 @@ interface AppState {
   limit: number;
   offset: number;
   hasMore: boolean;
-  selectedCard: Card | null;
+  selectedCard: OpenCard | null;
   /** Set while the deck page is up: it owns the open deck, saved or not */
   deckPage: DeckPageLink | null;
   theme: Theme;
@@ -172,7 +175,7 @@ interface AppState {
   setSearchScope: (scope: SearchScope) => void;
   resetFilters: () => void;
   loadMore: () => Promise<void>;
-  setSelectedCard: (card: Card | null) => void;
+  setSelectedCard: (card: OpenCard | null) => void;
   toggleTheme: () => void;
   setPreferredLanguage: (lang: PreferredLanguage) => void;
   imageLanguage: PreferredLanguage;

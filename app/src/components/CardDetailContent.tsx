@@ -5,10 +5,10 @@ import { createPortal } from 'react-dom'
 import type { Card } from '../types'
 import { COLOR_HEX, RARITY_SHORT, RARITY_FULL, CATEGORY_COLORS } from '../types'
 import { decodeHtmlEntities, escapeHtml, renderCardText, highlightSearchText, linkCardNames, getAttributeIcon, getAttributeColor, getTextColorForBg, costCircleBg, getExternalImageUrl, groupImagesByLanguage } from '../utils'
-import { button, muted, sectionTitle } from '../lib/ui'
+import { muted, sectionTitle } from '../lib/ui'
 import ImageLoader from './ImageLoader'
 import PriceLinks from './PriceLinks'
-import { Icon, Toast } from './ui'
+import { Icon } from './ui'
 import { prefersReducedMotion } from '../lib/spring'
 import { useBackClose } from '../lib/backClose'
 
@@ -20,7 +20,6 @@ interface CardDetailContentProps {
   showImages: boolean
   search: string
   preferredLanguage: string
-  variant?: 'page' | 'modal'
 }
 
 interface CardImageGalleryProps {
@@ -99,16 +98,12 @@ function CardImageGallery({ variants, selectedImgUrl, onAltImageClick }: CardIma
 
 export default function CardDetailContent({
   card,
-  bestImageUrl,
+  bestImageUrl: mainUrl,
   cardVariants,
   cardPacks,
   showImages,
   search,
-  variant = 'page',
 }: CardDetailContentProps) {
-  // Art picked from the gallery; tied to the card so moving to another card drops it
-  const [picked, setPicked] = useState<{ cardId: string; url: string } | null>(null)
-  const mainUrl = picked?.cardId === card.id ? picked.url : bestImageUrl
   const mainImageRef = useRef<HTMLDivElement>(null)
   const navigate = useNavigate()
 
@@ -117,32 +112,20 @@ export default function CardDetailContent({
     const ref = (e.target as HTMLElement).closest('.card-ref')
     if (!ref) return
     const name = ref.textContent!.slice(1, -1)
-    if (window.location.pathname !== '/') navigate('/', { replace: variant === 'modal' }) // URL filters only sync on '/'; replace drops the modal's history entry
+    if (window.location.pathname !== '/') navigate('/', { replace: true }) // URL filters only sync on '/'; replace drops the modal's history entry
     const { setFilters, setSelectedCard } = useAppStore.getState()
     setSelectedCard(null)
     setFilters({ search: name, searchScopes: ['name'] })
   }
-  const [shareMessage, setShareMessage] = useState('')
-  const share = async () => {
-    const url = `${window.location.origin}/c/${card.id}`
-    // Phones get the share sheet; with a mouse, copying is quicker
-    if (navigator.share && window.matchMedia('(pointer: coarse)').matches) return navigator.share({ url }).catch(() => {}) // dismissed
-    setShareMessage(await navigator.clipboard.writeText(url).then(() => 'Card link copied', () => "Couldn't copy the link"))
-    setTimeout(() => setShareMessage(''), 2500)
-  }
-
   const [zoomed, setZoomed] = useState<string | null>(null)
   useBackClose(zoomed !== null, () => setZoomed(null))
 
   const pick = (url: string) => {
-    // Each art is its own card id; open it, so the address and the deck button follow the art shown
-    const art = cardVariants.find((v) => v.images.some((img) => img.imgUrl === url))!.card
-    setPicked({ cardId: art.id, url })
-    if (art.id !== card.id) {
-      if (variant === 'modal') useAppStore.getState().setSelectedCard(art)
-      else navigate(`/c/${art.id}`, { replace: true })
-    }
-    // The gallery sits below; bring the main image into view (works in the modal and on the page)
+    // Open the art as its own card, so the address and the deck button follow it
+    const { card: { id }, images } = cardVariants.find((v) => v.images.some((img) => img.imgUrl === url))!
+    const artLanguage = images.find((img) => img.imgUrl === url)!.language === 'japanese' ? 'japanese' : 'english'
+    useAppStore.getState().setSelectedCard({ id, artLanguage })
+    // The gallery sits below; bring the main image into view
     mainImageRef.current?.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
   }
 
@@ -158,10 +141,8 @@ export default function CardDetailContent({
     return () => window.removeEventListener('keydown', onKey, true)
   }, [zoomed])
 
-  const isModal = variant === 'modal'
   const hasCounter = (!showImages || !mainUrl) && card.counter !== null
-  const px = isModal ? (hasCounter ? 'pl-6 pr-3 sm:pl-7 sm:pr-4' : 'px-3 sm:px-4') : (hasCounter ? 'pl-6 pr-4' : 'px-4')
-  const p = isModal ? 'p-3 sm:p-4' : 'p-4'
+  const px = hasCounter ? 'pl-6 pr-3 sm:pl-7 sm:pr-4' : 'px-3 sm:px-4'
 
   const primaryColor = card.colors[0] ? COLOR_HEX[card.colors[0]] : '#64748b'
   const costBg = costCircleBg(card)
@@ -176,7 +157,7 @@ export default function CardDetailContent({
   return (
     <>
       {/* Card profile */}
-      <div className={`relative overflow-hidden rounded-xl bg-white dark:bg-[#1a1d2e] ${isModal ? '' : 'shadow-md shadow-black/5'}`}>
+      <div className="relative overflow-hidden rounded-xl bg-white dark:bg-[#1a1d2e]">
         {/* Vertical counter strip — left edge */}
         {(!showImages || !mainUrl) && card.counter !== null && (
           <div className="absolute left-0 top-1/2 -translate-y-1/2 z-10 flex items-center justify-center bg-slate-900 dark:bg-black w-4 py-3 rounded-r shadow-md">
@@ -266,7 +247,7 @@ export default function CardDetailContent({
         {/* Card Effect */}
         {(card.effect || card.trigger_text) && (
           <div className={`${px} pb-3`}>
-            <div className={`mt-3 rounded-lg bg-slate-50 dark:bg-[#0f1117] ${p}`} onClick={onCardRefClick}>
+            <div className={`mt-3 rounded-lg bg-slate-50 dark:bg-[#0f1117] p-3 sm:p-4`} onClick={onCardRefClick}>
               {card.effect && (
                 <div
                   className="text-sm text-slate-900 dark:text-white leading-relaxed"
@@ -344,9 +325,6 @@ export default function CardDetailContent({
           </div>
         </div>
       </div>
-
-      <button type="button" className={`${button} w-full mt-3`} onClick={share}><Icon name="share" />Share card</button>
-      {shareMessage && <Toast>{shareMessage}</Toast>}
 
       {/* Price links */}
       <PriceLinks baseId={card.base_id} />

@@ -5,7 +5,7 @@ import { getLanguagePriority } from '../utils'
 
 type CardVariant = { card: Card; images: { language: string; imgUrl: string | null }[]; packs: { title: string; language: string }[] }
 
-/** Card + packs + variants for the detail page and the modal. */
+/** Card + packs + variants for the card modal. */
 export function useCardData(id: string | undefined, preferredLanguage: 'english' | 'japanese', imageLanguage = preferredLanguage) {
   const [card, setCard] = useState<Card | null>(null)
   const [cardPacks, setCardPacks] = useState<{ packId: string; label: string; rawTitle: string }[]>([])

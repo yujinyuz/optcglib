@@ -163,7 +163,7 @@ function App() {
           </Route>
         </Routes>
         {selectedCard && (
-          <CardModal cardId={selectedCard.id} onClose={() => setSelectedCard(null)} />
+          <CardModal cardId={selectedCard.id} artLanguage={selectedCard.artLanguage} onClose={() => setSelectedCard(null)} />
         )}
         <SlowConnectionIndicator />
         <OfflineIndicator updateAvailable={needRefresh} />
