@@ -5,10 +5,10 @@ import { createPortal } from 'react-dom'
 import type { Card } from '../types'
 import { COLOR_HEX, RARITY_SHORT, RARITY_FULL, CATEGORY_COLORS } from '../types'
 import { decodeHtmlEntities, escapeHtml, renderCardText, highlightSearchText, linkCardNames, getAttributeIcon, getAttributeColor, getTextColorForBg, costCircleBg, getExternalImageUrl, groupImagesByLanguage } from '../utils'
-import { muted, sectionTitle } from '../lib/ui'
+import { button, muted, sectionTitle } from '../lib/ui'
 import ImageLoader from './ImageLoader'
 import PriceLinks from './PriceLinks'
-import { Icon } from './ui'
+import { Icon, Toast } from './ui'
 import { prefersReducedMotion } from '../lib/spring'
 import { useBackClose } from '../lib/backClose'
 
@@ -122,11 +122,26 @@ export default function CardDetailContent({
     setSelectedCard(null)
     setFilters({ search: name, searchScopes: ['name'] })
   }
+  const [shareMessage, setShareMessage] = useState('')
+  const share = async () => {
+    const url = `${window.location.origin}/c/${card.id}`
+    // Phones get the share sheet; with a mouse, copying is quicker
+    if (navigator.share && window.matchMedia('(pointer: coarse)').matches) return navigator.share({ url }).catch(() => {}) // dismissed
+    setShareMessage(await navigator.clipboard.writeText(url).then(() => 'Card link copied', () => "Couldn't copy the link"))
+    setTimeout(() => setShareMessage(''), 2500)
+  }
+
   const [zoomed, setZoomed] = useState<string | null>(null)
   useBackClose(zoomed !== null, () => setZoomed(null))
 
   const pick = (url: string) => {
-    setPicked({ cardId: card.id, url })
+    // Each art is its own card id; open it, so the address and the deck button follow the art shown
+    const art = cardVariants.find((v) => v.images.some((img) => img.imgUrl === url))!.card
+    setPicked({ cardId: art.id, url })
+    if (art.id !== card.id) {
+      if (variant === 'modal') useAppStore.getState().setSelectedCard(art)
+      else navigate(`/c/${art.id}`, { replace: true })
+    }
     // The gallery sits below; bring the main image into view (works in the modal and on the page)
     mainImageRef.current?.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
   }
@@ -329,6 +344,9 @@ export default function CardDetailContent({
           </div>
         </div>
       </div>
+
+      <button type="button" className={`${button} w-full mt-3`} onClick={share}><Icon name="share" />Share card</button>
+      {shareMessage && <Toast>{shareMessage}</Toast>}
 
       {/* Price links */}
       <PriceLinks baseId={card.base_id} />

@@ -87,7 +87,7 @@ export default function CardModal({ cardId, onClose }: CardModalProps) {
     setClosing(true)
     setTimeout(onClose, reducedMotion ? 100 : 200)
   }, [onClose, reducedMotion])
-  useBackClose(true, handleClose)
+  useBackClose(true, handleClose, `/c/${cardId}`)
 
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
     if (e.key === 'Escape') handleClose()

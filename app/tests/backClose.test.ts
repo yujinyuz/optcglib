@@ -4,16 +4,18 @@ import assert from 'node:assert/strict';
 // A minimal browser history: go() lands later, as in browsers
 const entries = ['/'];
 let at = 0;
-let onPop = () => {};
+let routerPops = 0; // popstate events that get past ours
+let onPop: (e: { stopImmediatePropagation: () => void }) => void = () => {};
 const location = { get pathname() { return entries[at]; } };
 const history = {
   state: null,
   scrollRestoration: 'auto',
-  pushState() { entries.splice(++at, Infinity, entries[at - 1]); },
-  go(n: number) { setTimeout(() => { at += n; onPop(); }); },
+  pushState(_state: null, _title: string, url = entries[at]) { entries.splice(++at, Infinity, url); },
+  replaceState(_state: null, _title: string, url: string) { entries[at] = url; },
+  go(n: number) { setTimeout(() => { at += n; routerPops++; onPop({ stopImmediatePropagation: () => routerPops-- }); }); },
 };
-Object.assign(globalThis, { window: { location, history, addEventListener: (_: string, fn: () => void) => { onPop = fn; } } });
-const { pushOverlay } = await import('../src/lib/backClose.ts');
+Object.assign(globalThis, { window: { location, history, addEventListener: (_: string, fn: typeof onPop) => { onPop = fn; } } });
+const { pushOverlay, reconcile } = await import('../src/lib/backClose.ts');
 const settle = () => new Promise((r) => setTimeout(r, 20));
 
 test('Back closes only the top overlay and stays on the page', async () => {
@@ -67,4 +69,27 @@ test('a link followed from inside an overlay is not undone', async () => {
   off();
   await settle();
   assert.equal(location.pathname, '/prices');
+});
+
+test('an open card shows its own address, and the page gets its address back', async () => {
+  entries.splice(0, Infinity, '/?q=luffy');
+  at = 0;
+  routerPops = 0;
+  let card = '/c/OP01-001';
+  const offCard = pushOverlay(() => {}, () => card);
+  await settle();
+  assert.deepEqual(entries, ['/?q=luffy', '/c/OP01-001']);
+  card = '/c/OP01-002'; // next card
+  reconcile();
+  assert.deepEqual(entries, ['/?q=luffy', '/c/OP01-002']);
+  const offZoom = pushOverlay(() => {});
+  await settle();
+  history.go(-1); // Back closes the zoom: the router must not open the card page
+  await settle();
+  offZoom();
+  await settle();
+  assert.deepEqual([location.pathname, routerPops], ['/c/OP01-002', 0]);
+  offCard();
+  await settle();
+  assert.deepEqual([location.pathname, routerPops, history.scrollRestoration], ['/?q=luffy', 1, 'auto']);
 });
