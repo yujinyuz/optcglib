@@ -151,7 +151,7 @@ const CardCard = memo(function CardCard({ card, displayName, onOpen, gridTile = 
             <span dangerouslySetInnerHTML={{ __html: highlightSearchText(escapeHtml(decodeHtmlEntities(displayCardName)), search) }} />
           </h3>
           <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-[#94a3b8]">
-            <span className="truncate font-mono">{card.id}</span>
+            <span className="truncate font-mono">{card.base_id}</span>
             <span className="font-bold" title={RARITY_FULL[RARITY_SHORT[card.rarity]] || card.rarity}>{RARITY_SHORT[card.rarity] || card.rarity}</span>
           </div>
         </div>
@@ -214,7 +214,7 @@ const CardCard = memo(function CardCard({ card, displayName, onOpen, gridTile = 
 
       {/* Bottom banner — always dark */}
       {!artTile && <div className={`shrink-0 px-2.5 py-1.5 bg-slate-900 dark:bg-[#0c0e17] text-white flex items-center justify-between text-[10px] ${gridTile && card.has_parallel ? 'min-h-11 pr-12' : ''}`}>
-        <span className="font-mono">{card.id}</span>
+        <span className="font-mono">{card.base_id}</span>
         <div className="flex items-center gap-1">
           {isLeader ? (
             <span className="px-1 rounded font-bold bg-amber-500 text-white text-[10px]" title="Leader">

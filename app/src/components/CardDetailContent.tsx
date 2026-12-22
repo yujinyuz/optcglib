@@ -309,7 +309,7 @@ export default function CardDetailContent({
         {/* Bottom banner */}
         <div className={`${px} py-3 bg-slate-900 dark:bg-[#0c0e17] text-white`}>
           <div className="flex items-center justify-between text-sm">
-            <span className="font-mono">{card.id}</span>
+            <span className="font-mono">{card.base_id}</span>
             <div className="flex items-center gap-2">
               {card.rarity === 'Leader' ? (
                 <span className="px-1.5 py-0.5 rounded text-xs font-bold bg-amber-500 text-white" title="Leader">

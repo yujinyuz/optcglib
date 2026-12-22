@@ -390,7 +390,7 @@ export default function DeckPage() {
         <img src={getExternalImageUrl(card.img_url)} alt="" loading="lazy" className="w-full h-full object-cover" />
       ) : (
         <span className="p-1.5 text-xs text-left block">
-          <span className="font-mono text-slate-500 dark:text-[#64748b]">{card.id}</span><br />{card.name}
+          <span className="font-mono text-slate-500 dark:text-[#64748b]">{card.base_id}</span><br />{card.name}
         </span>
       )}
     </>
@@ -476,7 +476,7 @@ export default function DeckPage() {
             <span className="block truncate font-bold text-slate-900 dark:text-white">{card.name}</span>
             <span className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-[#94a3b8]">
               {card.colors.map((c) => <span key={c} role="img" aria-label={c} title={c} className="w-2.5 h-2.5 shrink-0 rounded-full ring-1 ring-black/10 dark:ring-white/30" style={{ background: COLOR_HEX[c] }} />)}
-              <span className="font-mono">{card.id}</span>
+              <span className="font-mono">{card.base_id}</span>
               {printing && <span className="tabular-nums">{show(latestPrice(printing))}</span>}
             </span>
             <span className="block text-xs text-slate-600 dark:text-[#94a3b8]">{facts.filter(Boolean).join(' · ')}</span>
