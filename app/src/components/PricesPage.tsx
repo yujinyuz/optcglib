@@ -4,11 +4,13 @@ import { getCardById, getCardVariants, queryCards } from '../db'
 import { artFor, changesSinceStart, latestPrice, pct, PRICE_RANGES, PRICE_SORTS, priceChanges, pricesPromise, searchPrices, splitPriceSearch, type PriceData, type PriceMove, type PriceRange, type PriceSort } from '../lib/prices'
 import { searchHint } from '../lib/searchHint'
 import { useCurrency } from '../lib/useCurrency'
+import { button, field, muted, page, sectionTitle, surface } from '../lib/ui'
 import { useAppStore } from '../store'
 import type { Card } from '../types'
 import { getExternalImageUrl } from '../utils'
 import CurrencyPicker from './CurrencyPicker'
 import { Change } from './PriceLinks'
+import { EmptyState, Icon, SearchField, Segmented } from './ui'
 
 const WATCH_KEY = 'optcg-watchlist' // listing ids (cid)
 const WATCH_CLOSED_KEY = 'optcg-watchlist-closed'
@@ -22,10 +24,7 @@ const loadWatched = (): string[] => {
 }
 
 const PAGE = 50 // results per "Show more"
-const muted = 'text-slate-600 dark:text-[#94a3b8]'
-const list = 'rounded-lg border border-slate-200 dark:border-[#2e303a] bg-white dark:bg-[#1a1d2e] divide-y divide-slate-100 dark:divide-[#25283a] overflow-hidden'
-
-const select = 'min-w-0 min-h-11 sm:min-h-9 text-base sm:text-sm rounded-lg px-2 py-1.5 bg-white dark:bg-[#1a1d2e] border border-slate-200 dark:border-[#2e303a] focus-visible:outline-2 focus-visible:outline-[#3b82f6]'
+const list = `rounded-lg ${surface} divide-y divide-slate-100 dark:divide-[#25283a] overflow-hidden`
 
 /** "Dec 22", with the year only when it isn't `year`. */
 const day = (date: string, year = '') =>
@@ -161,7 +160,7 @@ function Prices() {
   )
   const [more, setMore] = useState({ list: '', count: PAGE }) // `list`: the results it was pressed on; others start over
 
-  if (!data || !start) return <p className={`text-sm ${muted}`}>Prices couldn’t be loaded. Check your connection, then reload the page.</p>
+  if (!data || !start) return <EmptyState>Prices couldn’t be loaded. Check your connection, then reload the page.</EmptyState>
 
   const dates = [...byDate.keys()]
   const date = [...dates, 'start'].find((d) => d === params.get('date')) ?? dates[0]
@@ -206,35 +205,14 @@ function Prices() {
       </div>
 
       <div className="sticky top-0 z-20 -mx-4 px-4 sm:-mx-6 sm:px-6 -my-2 py-2 bg-slate-50 dark:bg-[#0f1117]">
-        <div className="relative">
-          <svg className={`absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none ${muted}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-          </svg>
-          <input
-            ref={inputRef}
-            type="text"
-            enterKeyHint="search"
-            autoComplete="off"
-            defaultValue={query}
-            onChange={(e) => search(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} // hides the phone keyboard
-            placeholder={`${searchHint}, or nami sp`}
-            aria-label="Search prices"
-            className="w-full h-11 sm:h-9 pl-9 pr-11 text-base sm:text-sm rounded-lg bg-white dark:bg-[#1a1d2e] placeholder-slate-500 dark:placeholder-[#94a3b8] border border-slate-300 dark:border-[#3a3d4a] focus:outline-none focus:border-[#3b82f6] focus:ring-2 focus:ring-[#3b82f6]/40"
-          />
-          {query && (
-            <button
-              type="button"
-              className={`absolute right-0 top-0 h-full w-11 sm:w-9 flex items-center justify-center rounded-lg ${muted} hover:text-slate-900 dark:hover:text-white`}
-              onClick={() => { inputRef.current!.value = ''; inputRef.current!.focus(); search('') }}
-              aria-label="Clear search"
-            >
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
-          )}
-        </div>
+        <SearchField
+          ref={inputRef}
+          defaultValue={query}
+          onChange={(e) => search(e.target.value)}
+          placeholder={`${searchHint}, or nami sp`}
+          aria-label="Search prices"
+          onClear={query ? () => { inputRef.current!.value = ''; search('') } : undefined}
+        />
       </div>
 
       {!searching && watching.length > 0 && (
@@ -247,11 +225,9 @@ function Prices() {
           }}
           className="group"
         >
-          <summary className="flex items-center gap-1.5 min-h-11 sm:min-h-9 cursor-pointer list-none [&::-webkit-details-marker]:hidden text-sm font-bold text-slate-900 dark:text-white">
+          <summary className={`flex items-center gap-1.5 min-h-11 sm:min-h-9 cursor-pointer list-none [&::-webkit-details-marker]:hidden ${sectionTitle}`}>
             Watching <span className={`font-normal tabular-nums ${muted}`}>{watching.length}</span>
-            <svg className={`w-4 h-4 transition-transform motion-reduce:transition-none group-open:rotate-180 ${muted}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-            </svg>
+            <Icon name="down" className={`transition-transform group-open:rotate-180 ${muted}`} />
           </summary>
           <ul className={list}>{watching.map(datedRow)}</ul>
         </details>
@@ -260,56 +236,54 @@ function Prices() {
       <div className="flex flex-wrap items-center gap-2">
         {!searching && dates.length > 0 && (
           <div className="flex w-full sm:w-auto gap-2">
-            <span className="flex-1 inline-flex p-0.5 rounded-lg bg-slate-200/70 dark:bg-[#25283a] text-sm font-medium" role="group" aria-label="Show">
-              {(['all', 'up', 'down'] as const).map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  aria-pressed={show === s}
-                  onClick={() => setParam('show', s === 'all' ? '' : s)}
-                  className={`flex-1 inline-flex items-center justify-center gap-1 sm:gap-1.5 px-1 sm:px-3 h-10 sm:h-8 rounded-md capitalize transition-colors ${show === s ? 'bg-white dark:bg-[#0f1117] shadow-sm text-slate-900 dark:text-white' : `${muted} hover:text-slate-900 dark:hover:text-white`}`}
-                >
-                  {s} <span className="tabular-nums font-normal">{byDirection[s].length}</span>
-                </button>
-              ))}
-            </span>
-            <select value={date} onChange={(e) => setParam('date', e.target.value === dates[0] ? '' : e.target.value)} aria-label="Changes on" className={select}>
+            <Segmented
+              label="Show"
+              value={show}
+              options={(['all', 'up', 'down'] as const).map((s) => ({ value: s, label: <><span className="capitalize">{s}</span> <span className="tabular-nums font-normal">{byDirection[s].length}</span></> }))}
+              onChange={(s) => setParam('show', s === 'all' ? '' : s)}
+              className="flex-1"
+            />
+            <select value={date} onChange={(e) => setParam('date', e.target.value === dates[0] ? '' : e.target.value)} aria-label="Changes on" className={`${field} min-w-0`}>
               {dates.map((d) => <option key={d} value={d}>{day(d, year)}</option>)}
               <option value="start">Since {day(start.since, year)}</option>
             </select>
           </div>
         )}
-        <select value={range ?? ''} onChange={(e) => setParam('price', e.target.value)} aria-label="Price range" className={`${select} flex-1 sm:flex-none sm:ml-auto`}>
+        <select value={range ?? ''} onChange={(e) => setParam('price', e.target.value)} aria-label="Price range" className={`${field} min-w-0 flex-1 sm:flex-none sm:ml-auto`}>
           <option value="">Any price</option>
           {Object.entries(PRICE_RANGES).map(([key, { label }]) => <option key={key} value={key}>{label}</option>)}
         </select>
-        <select value={sort} onChange={(e) => setParam('sort', e.target.value === defaultSort ? '' : e.target.value)} aria-label="Sort by" className={`${select} flex-1 sm:flex-none`}>
+        <select value={sort} onChange={(e) => setParam('sort', e.target.value === defaultSort ? '' : e.target.value)} aria-label="Sort by" className={`${field} min-w-0 flex-1 sm:flex-none`}>
           {Object.entries(PRICE_SORTS).map(([key, { label }]) => <option key={key} value={key}>{label}</option>)}
         </select>
       </div>
 
       {searching ? listings && found && (
         <>
-          <p role="status" className={`text-sm ${muted}`}>
-            {listings.length === 0
-              ? `No listings match “${found.query.trim()}”${range ? ' in this price range' : ''}.`
-              : `${listings.length} ${listings.length === 1 ? 'listing' : 'listings'}`}
-          </p>
-          {listings.length > 0 && <ul className={list}>{listings.slice(0, count).map(datedRow)}</ul>}
+          {listings.length === 0 ? (
+            <EmptyState>No listings match “{found.query.trim()}”{range ? ' in this price range' : ''}.</EmptyState>
+          ) : (
+            <>
+              <p role="status" className={`text-sm ${muted}`}>
+                <span className="font-bold tabular-nums text-slate-900 dark:text-white">{listings.length.toLocaleString()}</span> {listings.length === 1 ? 'listing' : 'listings'}
+              </p>
+              <ul className={list}>{listings.slice(0, count).map(datedRow)}</ul>
+            </>
+          )}
           {listings.length > count && (
             <button
               type="button"
               onClick={() => setMore({ list: listKey, count: count + PAGE })}
-              className="min-h-11 rounded-lg px-4 text-sm font-medium border border-slate-200 dark:border-[#2e303a] bg-white dark:bg-[#1a1d2e] hover:bg-slate-50 dark:hover:bg-[#25283a] focus-visible:outline-2 focus-visible:outline-[#3b82f6]"
+              className={button}
             >
               Show {Math.min(PAGE, listings.length - count)} more
             </button>
           )}
         </>
       ) : dates.length === 0 ? (
-        <p className={`text-sm ${muted}`}>No price changes recorded yet. Search to see a card’s current price.</p>
+        <EmptyState>No price changes recorded yet. Search to see a card’s current price.</EmptyState>
       ) : byDirection[show].length === 0 ? (
-        <p className={`text-sm ${muted}`}>No prices {show === 'all' ? 'changed' : `went ${show}`} {date === 'start' ? `since ${day(start.since)}` : `on ${day(date)}`}{range ? ' in this price range' : ''}.</p>
+        <EmptyState>No prices {show === 'all' ? 'changed' : `went ${show}`} {date === 'start' ? `since ${day(start.since)}` : `on ${day(date)}`}{range ? ' in this price range' : ''}.</EmptyState>
       ) : (
         <ul className={list}>{byDirection[show].map((m) => row(m))}</ul>
       )}
@@ -320,7 +294,7 @@ function Prices() {
 /** Look up any listing's price, or browse what changed at each scrape. */
 export default function PricesPage() {
   return (
-    <div className="max-w-3xl mx-auto px-4 sm:px-6 py-4 sm:py-6 flex flex-col gap-4">
+    <div className={`${page} max-w-3xl mx-auto flex flex-col gap-4`}>
       <Suspense
         fallback={
           <div className={`${list} motion-safe:animate-pulse`} role="status" aria-label="Loading prices">

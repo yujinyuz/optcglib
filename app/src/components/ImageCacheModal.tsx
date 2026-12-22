@@ -3,8 +3,8 @@ import { useAppStore } from '../store'
 import { queryImageUrlsBySets, queryAllSetImageUrls } from '../db'
 import { getExternalImageUrl } from '../utils'
 import { cachedImageUrls, dropFailedImages, loadImage } from '../lib/imageCache'
-import { prefersReducedMotion } from '../lib/spring'
-import { useBackClose } from '../lib/backClose'
+import { button, muted, pill, primaryButton, sectionTitle, textButton } from '../lib/ui'
+import { Icon, Modal } from './ui'
 
 /* ── Component ───────────────────────────────────────────────── */
 
@@ -14,8 +14,6 @@ interface ImageCacheModalProps {
 }
 
 export default function ImageCacheModal({ isOpen, onClose }: ImageCacheModalProps) {
-  const [closing, setClosing] = useState(false)
-  const reducedMotion = prefersReducedMotion()
   const storeSets = useAppStore((state) => state.sets)
 
   const [sets] = useState<string[]>(() => storeSets)
@@ -30,7 +28,6 @@ export default function ImageCacheModal({ isOpen, onClose }: ImageCacheModalProp
   if (isOpen !== wasOpen) {
     setWasOpen(isOpen)
     if (isOpen) {
-      setClosing(false)
       setProgress(null)
       setCaching(false)
     }
@@ -39,10 +36,8 @@ export default function ImageCacheModal({ isOpen, onClose }: ImageCacheModalProp
 
   const handleClose = useCallback(() => {
     abortRef.current = true
-    setClosing(true)
-    setTimeout(onClose, reducedMotion ? 100 : 200)
-  }, [onClose, reducedMotion])
-  useBackClose(isOpen, handleClose)
+    onClose()
+  }, [onClose])
 
   const refreshSetStatus = useCallback(async () => {
     const [allUrls, cachedSet] = await Promise.all([
@@ -57,24 +52,6 @@ export default function ImageCacheModal({ isOpen, onClose }: ImageCacheModalProp
     }
     setSetStatus(next);
   }, []);
-
-  // Keyboard: Escape to close
-  useEffect(() => {
-    if (!isOpen) return
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') handleClose()
-    }
-    document.addEventListener('keydown', handler)
-    return () => document.removeEventListener('keydown', handler)
-  }, [isOpen, handleClose])
-
-  // Body scroll lock
-  useEffect(() => {
-    if (!isOpen) return
-    const prev = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    return () => { document.body.style.overflow = prev }
-  }, [isOpen])
 
   // Refresh cache info and set status on open
   useEffect(() => {
@@ -150,199 +127,80 @@ export default function ImageCacheModal({ isOpen, onClose }: ImageCacheModalProp
     ])
   }, [caching, refreshSetStatus])
 
-  if (!isOpen) return null
-
-  const overlayStyle = closing
-    ? { animation: `modalOverlayOut ${reducedMotion ? 100 : 150}ms var(--ease-out-quart) forwards` }
-    : { animation: `modalOverlayIn ${reducedMotion ? 100 : 150}ms var(--ease-out-quart) forwards` }
-
-  const contentStyle = closing
-    ? { animation: `modalContentOutSpring ${reducedMotion ? 100 : 200}ms var(--ease-out-quart) forwards` }
-    : { animation: `modalContentInSpring ${reducedMotion ? 100 : 250}ms var(--ease-out-quart) forwards` }
-
   const progressPct = progress && progress.total > 0
     ? Math.round((progress.done / progress.total) * 100)
     : 0
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-      role="dialog"
-      aria-modal="true"
-      onClick={handleClose}
-      style={overlayStyle}
-    >
-      <div
-        className="relative w-full max-w-md max-h-[85vh] overflow-y-auto rounded-2xl bg-white dark:bg-[#1a1d2e] shadow-2xl"
-        style={contentStyle}
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between px-6 pt-6 pb-4 border-b border-slate-100 dark:border-[#2e303a]">
-          <h2 className="text-base font-bold text-slate-900 dark:text-white">
-            Cache card images
-          </h2>
-          <button
-            onClick={handleClose}
-            className="p-1.5 rounded-lg text-slate-400 dark:text-[#64748b] hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#25283a] transition-colors"
-            aria-label="Close"
-          >
-            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
+    <Modal isOpen={isOpen} onClose={handleClose} title="Save card images">
+      <div className="space-y-5">
+        <p className={`text-sm ${muted}`}>
+          {cacheInfo === null ? 'Checking saved images…' : cacheInfo > 0 ? (
+            <><span className="font-bold tabular-nums text-slate-900 dark:text-white">{cacheInfo.toLocaleString()}</span> {cacheInfo === 1 ? 'image' : 'images'} saved on this device.</>
+          ) : 'No images saved yet. Pick the sets you want to see offline.'} This feature is experimental.
+        </p>
 
-        <div className="px-6 py-4 space-y-5">
-          {/* Cache stats */}
-          <div>
-            <h3 className="text-xs font-semibold text-slate-500 dark:text-[#94a3b8] uppercase tracking-wider mb-2">
-              Current cache
-            </h3>
-            <div className="text-sm text-slate-700 dark:text-[#cbd5e1]">
-              {cacheInfo === null ? (
-                <span className="text-slate-400 dark:text-[#64748b]">Loading...</span>
-              ) : cacheInfo > 0 ? (
-                <>
-                  <span className="font-medium text-slate-900 dark:text-white">{cacheInfo}</span>
-                  {' '}images
-                </>
-              ) : (
-                <span className="text-slate-400 dark:text-[#64748b]">No images cached yet</span>
-              )}
+        <div>
+          <div className="flex items-center justify-between mb-2">
+            <h3 className={sectionTitle}>Sets</h3>
+            <div className="flex items-center">
+              <button type="button" onClick={() => setSelectedSets([...sets])} className={textButton}>Select all</button>
+              <button type="button" onClick={() => setSelectedSets([])} disabled={!selectedSets.length} className={textButton}>Clear</button>
             </div>
           </div>
-
-          {/* Set selection */}
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <h3 className="text-xs font-semibold text-slate-500 dark:text-[#94a3b8] uppercase tracking-wider">
-                Select sets
-              </h3>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => setSelectedSets([...sets])}
-                  className="text-xs text-[#3b82f6] hover:underline"
-                >
-                  Select all
-                </button>
-                <span className="text-xs text-slate-300 dark:text-[#3a3d4a]">·</span>
-                <button
-                  onClick={() => setSelectedSets([])}
-                  className="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-[#94a3b8]"
-                >
-                  Clear
-                </button>
-              </div>
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {sets.map((set) => (
+          <div className="flex flex-wrap gap-1.5">
+            {sets.map((set) => {
+              const status = setStatus[set]
+              return (
                 <button
                   key={set}
                   type="button"
-                  onClick={() => {
-                    setSelectedSets((prev) =>
-                      prev.includes(set)
-                        ? prev.filter((s) => s !== set)
-                        : [...prev, set]
-                    )
-                  }}
+                  onClick={() => setSelectedSets((prev) => (prev.includes(set) ? prev.filter((s) => s !== set) : [...prev, set]))}
                   aria-pressed={selectedSets.includes(set)}
-                  className={`shrink-0 px-3 py-1.5 rounded-md text-base sm:text-[11px] font-medium transition-all border active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3b82f6]/50 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-[#1a1d2e] ${
-                    selectedSets.includes(set)
-                      ? 'bg-[#3b82f6]/10 dark:bg-[#3b82f6]/20 text-[#3b82f6] dark:text-[#60a5fa] border-[#3b82f6]/30 dark:border-[#3b82f6]/40'
-                      : 'text-slate-500 dark:text-[#64748b] border-slate-200 dark:border-[#2e303a] hover:border-slate-300 dark:hover:border-[#3e4050] hover:text-slate-700 dark:hover:text-[#94a3b8]'
-                  }`}
+                  className={pill}
                 >
-                  <span className="inline-flex items-center">
-                    {set}
-                    {(() => {
-                      const s = setStatus[set]
-                      if (s && s.cached === s.total && s.total > 0) {
-                        return (
-                          <svg className="w-3 h-3 ml-1 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                          </svg>
-                        )
-                      }
-                      if (s && s.cached > 0 && s.cached < s.total) {
-                        return (
-                          <span className="ml-1 text-[10px] text-slate-400 dark:text-[#64748b]">{s.cached}/{s.total}</span>
-                        )
-                      }
-                      return null
-                    })()}
-                  </span>
+                  {set}
+                  {!!status?.cached && (status.cached === status.total
+                    ? <span role="img" aria-label="saved" className="text-green-700 dark:text-green-400"><Icon name="check" size="w-3 h-3" /></span>
+                    : <span className="tabular-nums font-normal">{status.cached}/{status.total}</span>)}
                 </button>
-              ))}
-            </div>
+              )
+            })}
           </div>
+        </div>
 
-          {/* Actions */}
-          <div className="flex items-center gap-3">
-            <button
-              onClick={handleStartCaching}
-              disabled={selectedSets.length === 0 || caching}
-              className={`flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all ${
-                selectedSets.length === 0 || caching
-                  ? 'bg-slate-200 dark:bg-[#2e303a] text-slate-400 dark:text-[#64748b] cursor-not-allowed'
-                  : 'bg-[#3b82f6] text-white hover:bg-[#2563eb] active:bg-[#1d4ed8] active:scale-[0.97]'
-              }`}
-            >
-              {caching ? 'Caching...' : 'Start caching'}
-            </button>
-            {caching && (
-              <button
-                onClick={() => { abortRef.current = true }}
-                className="px-4 py-2.5 rounded-lg text-sm font-medium text-slate-600 dark:text-[#94a3b8] border border-slate-200 dark:border-[#2e303a] hover:bg-slate-100 dark:hover:bg-[#25283a] transition-all active:scale-[0.97]"
-              >
-                Cancel
-              </button>
-            )}
-            <button
-              onClick={handleClearCache}
-              disabled={caching}
-              className={`px-3 py-2.5 rounded-lg text-xs font-medium transition-all ${
-                caching
-                  ? 'text-slate-300 dark:text-[#3a3d4a] cursor-not-allowed'
-                  : 'text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 active:scale-[0.97]'
-              }`}
-            >
-              Clear cache
-            </button>
-          </div>
-
-          {/* Progress */}
-          {progress && progress.total > 0 && (
-            <div className="space-y-2">
-              <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-[#2e303a] overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-[#3b82f6] transition-all duration-200"
-                  style={{ width: `${progressPct}%` }}
-                />
-              </div>
-              <div className="text-xs text-slate-500 dark:text-[#94a3b8]">
-                {progress.done === progress.total && progress.failed > 0 ? (
-                  <span className="text-amber-700 dark:text-amber-300 font-medium">
-                    {progress.total - progress.failed} saved, {progress.failed} failed. Start caching again to retry.
-                  </span>
-                ) : progress.done === progress.total ? (
-                  <span className="text-emerald-600 dark:text-emerald-400 font-medium">Done ✓</span>
-                ) : (
-                  <>
-                    Caching {progress.done}/{progress.total}...
-                    {progress.failed > 0 && (
-                      <span className="text-amber-500 dark:text-amber-400 ml-1">
-                        ({progress.failed} failed)
-                      </span>
-                    )}
-                  </>
-                )}
-              </div>
+        {progress && progress.total > 0 && (
+          <div className="space-y-2">
+            <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-[#2e303a] overflow-hidden">
+              <div className="h-full rounded-full bg-[#2563eb] transition-all duration-200" style={{ width: `${progressPct}%` }} />
             </div>
+            <p role="status" className={`text-sm tabular-nums ${muted}`}>
+              {progress.done === progress.total && progress.failed > 0 ? (
+                <span className="text-amber-700 dark:text-amber-300">{progress.total - progress.failed} saved, {progress.failed} failed. Save again to retry.</span>
+              ) : progress.done === progress.total ? (
+                <span className="text-green-700 dark:text-green-400">All images saved.</span>
+              ) : (
+                <>
+                  Saving {progress.done}/{progress.total}…
+                  {progress.failed > 0 && <span className="text-amber-700 dark:text-amber-300"> {progress.failed} failed</span>}
+                </>
+              )}
+            </p>
+          </div>
+        )}
+
+        {/* Pinned: the set list is longer than a phone screen */}
+        <div className="sticky -bottom-6 -mx-4 sm:-mx-6 -mb-6 px-4 sm:px-6 py-3 flex items-center gap-2 border-t border-slate-200 dark:border-[#2e303a] bg-white dark:bg-[#1a1d2e]">
+          <button type="button" onClick={handleStartCaching} disabled={selectedSets.length === 0 || caching} className={`${primaryButton} flex-1`}>
+            {caching ? 'Saving…' : 'Save images'}
+          </button>
+          {caching ? (
+            <button type="button" onClick={() => { abortRef.current = true }} className={button}>Cancel</button>
+          ) : (
+            <button type="button" onClick={handleClearCache} disabled={!cacheInfo} className={`${button} text-red-700 dark:text-red-400`}>Delete saved</button>
           )}
         </div>
       </div>
-    </div>
+    </Modal>
   )
 }

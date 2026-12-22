@@ -1,4 +1,7 @@
-import { pct, usePrices, yen } from '../lib/prices'
+import { pct, usePrices } from '../lib/prices'
+import { button, muted, sectionTitle } from '../lib/ui'
+import { useCurrency } from '../lib/useCurrency'
+import { Icon } from './ui'
 
 interface PriceLinksProps {
   baseId: string
@@ -10,7 +13,7 @@ function Sparkline({ points }: { points: number[] }) {
   const w = 60, h = 16
   const xy = points.map((p, i) => `${(i / (points.length - 1)) * w},${max === min ? h / 2 : h - ((p - min) / (max - min)) * h}`)
   return (
-    <svg width={w} height={h} viewBox={`-1 -1 ${w + 2} ${h + 2}`} className="shrink-0 text-slate-400 dark:text-[#64748b]" aria-hidden="true">
+    <svg width={w} height={h} viewBox={`-1 -1 ${w + 2} ${h + 2}`} className="shrink-0 text-slate-600 dark:text-[#94a3b8]" aria-hidden="true">
       <polyline points={xy.join(' ')} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
     </svg>
   )
@@ -28,11 +31,12 @@ export function Change({ value }: { value: number }) {
 
 function PriceRows({ baseId }: { baseId: string }) {
   const data = usePrices()
+  const { show } = useCurrency()
   const entries = data?.cards[baseId]
   if (!entries?.length) return null
 
   return (
-    <div className="mt-3">
+    <div className="mb-3">
       <ul className="space-y-1">
         {entries.map((e) => {
           const prices = e.h.map(([, p]) => p)
@@ -41,11 +45,11 @@ function PriceRows({ baseId }: { baseId: string }) {
           const change = pct(last, prev)
           const row = (
             <>
-              <span className="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-slate-100 dark:bg-[#1a1d2e] text-slate-600 dark:text-[#94a3b8] shrink-0">{e.rarity}</span>
-              <span className="truncate text-slate-500 dark:text-[#94a3b8] text-xs min-w-0 flex-1">{e.name_en ?? e.name}</span>
+              <span className="text-xs font-semibold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-[#25283a] text-slate-600 dark:text-[#94a3b8] shrink-0">{e.rarity}</span>
+              <span className="truncate text-slate-600 dark:text-[#94a3b8] text-xs min-w-0 flex-1">{e.name_en ?? e.name}</span>
               <Sparkline points={prices} />
               <Change value={change} />
-              <span className="font-semibold tabular-nums text-slate-900 dark:text-white shrink-0">{yen.format(last)}</span>
+              <span className="font-semibold tabular-nums text-slate-900 dark:text-white shrink-0">{show(last)}</span>
             </>
           )
           if (e.h.length < 2) {
@@ -56,16 +60,14 @@ function PriceRows({ baseId }: { baseId: string }) {
               <details className="group">
                 <summary className="flex items-center gap-2 text-sm cursor-pointer list-none [&::-webkit-details-marker]:hidden">
                   {row}
-                  <svg className="w-3 h-3 shrink-0 text-slate-400 transition-transform group-open:rotate-180" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-                  </svg>
+                  <Icon name="down" size="w-3 h-3" className={`transition-transform group-open:rotate-180 ${muted}`} />
                 </summary>
                 <ol className="mt-1 mb-2 ml-2 pl-3 pr-4 border-l border-slate-200 dark:border-[#2e303a] space-y-0.5">
                   {e.h.map(([date, price], i) => (
-                    <li key={date} className="flex items-center gap-2 text-xs text-slate-500 dark:text-[#94a3b8]">
+                    <li key={date} className="flex items-center gap-2 text-xs text-slate-600 dark:text-[#94a3b8]">
                       <span className="tabular-nums flex-1">{date}</span>
                       <Change value={pct(price, e.h[i - 1]?.[1])} />
-                      <span className="tabular-nums text-slate-700 dark:text-slate-200">{yen.format(price)}</span>
+                      <span className="tabular-nums text-slate-900 dark:text-white">{show(price)}</span>
                     </li>
                   )).reverse()}
                 </ol>
@@ -74,7 +76,7 @@ function PriceRows({ baseId }: { baseId: string }) {
           )
         })}
       </ul>
-      <p className="mt-1 text-[10px] text-slate-400 dark:text-[#64748b]">Yuyu-Tei prices as of {data?.updated}</p>
+      <p className={`mt-1.5 text-xs ${muted}`}>Yuyu-Tei, {data?.updated}</p>
     </div>
   )
 }
@@ -88,24 +90,17 @@ export default function PriceLinks({ baseId }: PriceLinksProps) {
   ]
 
   return (
-    <>
-    <PriceRows baseId={baseId} />
-    <div className="flex items-center gap-1.5 mt-3 flex-wrap">
-      <span className="text-[11px] text-slate-500 dark:text-[#64748b] uppercase tracking-wider font-semibold shrink-0">Price</span>
-      {links.map((link) => (
-        <a
-          key={link.name}
-          href={link.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1 whitespace-nowrap text-[10px] tracking-wider uppercase bg-white dark:bg-[#1a1d2e] border border-slate-200 dark:border-[#2e303a] rounded-md px-2.5 py-1.5 text-slate-600 dark:text-[#94a3b8] hover:text-slate-900 dark:hover:text-white hover:border-[#3b82f6] hover:-translate-y-0.5 hover:shadow-sm transition-all"
-          style={{ transition: 'box-shadow 150ms var(--ease-out-quart), translate 150ms var(--ease-out-quart), border-color 150ms, color 150ms' }}
-        >
-          <img src={link.icon} alt="" className="w-4 h-4 rounded-sm shrink-0" />
-          {link.name}
-        </a>
-      ))}
-    </div>
-    </>
+    <section className="mt-6">
+      <h2 className={`${sectionTitle} mb-2`}>Prices</h2>
+      <PriceRows baseId={baseId} />
+      <div className="flex items-center gap-1.5 flex-wrap">
+        {links.map((link) => (
+          <a key={link.name} href={link.url} target="_blank" rel="noopener noreferrer" className={button}>
+            <img src={link.icon} alt="" className="w-4 h-4 rounded-sm shrink-0" />
+            {link.name}
+          </a>
+        ))}
+      </div>
+    </section>
   )
 }

@@ -1,7 +1,6 @@
 import { CURRENCIES, type Currency } from '../lib/prices'
+import { field } from '../lib/ui'
 import type { useCurrency } from '../lib/useCurrency'
-
-const field = 'min-h-11 sm:min-h-9 text-base sm:text-sm rounded-lg px-2 py-1.5 bg-white dark:bg-[#1a1d2e] border border-slate-200 dark:border-[#2e303a]'
 
 /** Currency, typed rate and rounding; spread useCurrency() into it. */
 export default function CurrencyPicker({ currency, rateText, rate, round, pickCurrency, changeRate, toggleRound, className = '' }: ReturnType<typeof useCurrency> & { className?: string }) {

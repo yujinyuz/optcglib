@@ -9,6 +9,7 @@ import DeckPage from './components/DeckPage'
 import PricesPage from './components/PricesPage'
 import CardModal from './components/CardModal'
 import UpdateBanner from './components/UpdateBanner'
+import { Icon, Toast } from './components/ui'
 
 // Console easter egg for curious developers
 console.log(
@@ -41,22 +42,7 @@ function OfflineIndicator({ updateAvailable }: { updateAvailable: boolean }) {
   if (!showOfflineToast || updateAvailable) return null
 
   return (
-    <div className="fixed bottom-[calc(var(--tab-bar)+1rem)] left-4 z-50 flex items-center gap-2 bg-white dark:bg-[#1a1d2e] border border-slate-200 dark:border-[#2e303a] rounded-lg px-3 py-2 shadow-lg text-sm animate-[fadeInUp_0.3s_ease-out]">
-      <svg className="w-4 h-4 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-      </svg>
-      <span className="text-slate-600 dark:text-[#94a3b8]">
-        Ready for offline use
-      </span>
-      <button
-        onClick={dismissOfflineToast}
-        className="ml-1 text-slate-400 hover:text-slate-600 dark:hover:text-white"
-      >
-        <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-        </svg>
-      </button>
-    </div>
+    <Toast onDismiss={dismissOfflineToast}><Icon name="check" />Ready for offline use</Toast>
   )
 }
 
@@ -76,28 +62,10 @@ function SlowConnectionIndicator() {
   if (!showSlowToast || !isSlowConnection) return null
 
   return (
-    <div className="fixed bottom-[calc(var(--tab-bar)+1rem)] right-4 z-50 flex items-center gap-2 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700/30 rounded-lg px-3 py-2 shadow-lg text-sm animate-[fadeInUp_0.3s_ease-out]">
-      <svg className="w-4 h-4 text-amber-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-      </svg>
-      <span className="text-amber-700 dark:text-amber-300 text-xs">
-        Slow network: images disabled
-      </span>
-      <button
-        onClick={() => setSlowConnectionOverride(true)}
-        className="text-xs font-medium text-amber-600 dark:text-amber-400 hover:text-amber-800 dark:hover:text-amber-200 whitespace-nowrap"
-      >
-        Load anyway
-      </button>
-      <button
-        onClick={dismissSlowToast}
-        className="text-amber-400 hover:text-amber-600 dark:hover:text-amber-200"
-      >
-        <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-        </svg>
-      </button>
-    </div>
+    <Toast onDismiss={dismissSlowToast}>
+      Slow network, images are off
+      <button type="button" onClick={() => setSlowConnectionOverride(true)} className="min-h-11 px-2 font-bold underline whitespace-nowrap">Load anyway</button>
+    </Toast>
   )
 }
 
@@ -162,7 +130,7 @@ function App() {
       <div className="min-h-screen bg-slate-50 dark:bg-[#0f1117] flex items-center justify-center">
         <div className="flex flex-col items-center gap-4">
           <img src="/loading-logo.webp" alt="" className="w-10 opacity-50 dark:invert animate-spin" />
-          <div className="text-slate-500 dark:text-[#94a3b8] text-sm font-medium tracking-wide transition-opacity duration-300" key={loadingMsgIdx}>
+          <div className="text-slate-600 dark:text-[#94a3b8] text-sm font-medium transition-opacity duration-300" key={loadingMsgIdx}>
             {loadingMessages[loadingMsgIdx]}
           </div>
         </div>
@@ -173,9 +141,9 @@ function App() {
   if (error) {
     return (
       <div className="min-h-screen bg-slate-50 dark:bg-[#0f1117] flex items-center justify-center px-4">
-        <div className="bg-white dark:bg-[#1a1d2e] border border-slate-200 dark:border-red-900/30 rounded-xl p-6 max-w-md w-full">
-          <div className="text-red-500 dark:text-red-400 font-semibold mb-2">Failed to load</div>
-          <div className="text-slate-500 dark:text-[#94a3b8] text-sm">{error}</div>
+        <div className="bg-white dark:bg-[#1a1d2e] border border-slate-200 dark:border-[#2e303a] rounded-2xl p-6 max-w-md w-full">
+          <div className="text-red-700 dark:text-red-400 font-bold mb-2">Failed to load</div>
+          <div className="text-slate-600 dark:text-[#94a3b8] text-sm">{error}</div>
         </div>
       </div>
     )
