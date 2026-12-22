@@ -180,11 +180,11 @@ const CardCard = memo(function CardCard({ card, displayName, onOpen, gridTile = 
 
         {/* Name */}
         <h3 className="mt-0.5 text-sm text-slate-900 dark:text-white text-center leading-snug line-clamp-2 wrap-anywhere card-name">
-          <span dangerouslySetInnerHTML={{ __html: highlightSearchText(escapeHtml(decodeHtmlEntities(displayCardName)), search) }} />{variantSuffix && <span className="text-[10px] font-normal text-slate-400 dark:text-[#64748b]">{variantSuffix}</span>}
+          <span dangerouslySetInnerHTML={{ __html: highlightSearchText(escapeHtml(decodeHtmlEntities(displayCardName)), search) }} />{variantSuffix && <span className="text-[10px] font-normal text-slate-600 dark:text-[#94a3b8]">{variantSuffix}</span>}
         </h3>
 
         {/* Types */}
-        <div className="mt-0.5 text-[10px] text-center text-slate-500 dark:text-[#64748b] leading-tight min-h-[14px]">
+        <div className="mt-0.5 text-[10px] text-center text-slate-600 dark:text-[#94a3b8] leading-tight min-h-[14px]">
           {card.types.length > 0 ? <span dangerouslySetInnerHTML={{ __html: highlightSearchText(escapeHtml(card.types.join(' / ')), search) }} /> : '\u00A0'}
         </div>
 
@@ -193,7 +193,7 @@ const CardCard = memo(function CardCard({ card, displayName, onOpen, gridTile = 
           <div className="mt-0.5 text-[10px] text-center truncate">
             {card.attributes.map((attr, i) => (
               <span key={attr} style={{ color: getAttributeColor(attr) }}>
-                {attr}{i < card.attributes.length - 1 && <span className="text-slate-500 dark:text-[#64748b]"> / </span>}
+                {attr}{i < card.attributes.length - 1 && <span className="text-slate-600 dark:text-[#94a3b8]"> / </span>}
               </span>
             ))}
           </div>

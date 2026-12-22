@@ -4,7 +4,9 @@ import CardCard from './CardCard'
 import SkeletonCard from './SkeletonCard'
 import { QuickFilters } from './FilterBar'
 import { getNextArt } from '../lib/art'
+import { button, muted, page } from '../lib/ui'
 import type { Card } from '../types'
+import { EmptyState, Icon, Loading } from './ui'
 
 /** Infinite scroll sentinel — triggers loadMore when scrolled into view */
 function InfiniteScrollSentinel({ onIntersect, enabled }: { onIntersect: () => void; enabled: boolean }) {
@@ -68,7 +70,7 @@ function CardTile({ card }: { card: Card }) {
           aria-label={`Switch art for ${card.name}`}
           title="Switch art"
         >
-          <span aria-hidden="true" className="flex h-7 w-7 items-center justify-center rounded-md bg-slate-100 dark:bg-[#2e303a] text-sm font-bold text-slate-700 dark:text-[#cbd5e1] group-hover/swap:bg-slate-200 dark:group-hover/swap:bg-[#3a3d4a] transition-colors">⇄</span>
+          <span aria-hidden="true" className="flex h-7 w-7 items-center justify-center rounded-md bg-slate-100 dark:bg-[#2e303a] text-slate-700 dark:text-[#cbd5e1] group-hover/swap:bg-slate-200 dark:group-hover/swap:bg-[#3a3d4a] transition-colors"><Icon name="swap" className="rotate-90" /></span>
         </button>
       )}
     </div>
@@ -110,44 +112,20 @@ export default function CardGrid() {
   )
 
   return (
-    <div className="px-4 sm:px-6 py-4">
+    <div className={page}>
       <QuickFilters />
 
-      <div className="flex items-center justify-between mb-3">
-        <span className="text-sm text-slate-600 dark:text-[#94a3b8]">
-          {searchLoading && cards.length === 0 ? (
-            'Searching...'
-          ) : (
-            <>
-              <span className="text-slate-900 dark:text-white font-medium tabular-nums">{totalCards.toLocaleString()}</span>
-              {totalCards === 1 ? ' card' : ' cards'}
-            </>
-          )}
-          </span>
-        </div>
+      <p className={`mb-3 text-sm ${muted}`}>
+        {searchLoading && cards.length === 0 ? 'Searching…' : (
+          <><span className="font-bold tabular-nums text-slate-900 dark:text-white">{totalCards.toLocaleString()}</span> {totalCards === 1 ? 'card' : 'cards'}</>
+        )}
+      </p>
       {renderCardGrid(cards)}
 
       {cards.length === 0 && !searching && (
-        <div className="mt-16 text-center animate-[fadeInUp_200ms_var(--ease-out-quart)_both]">
-          <div className="flex justify-center mb-3">
-            <svg className="w-12 h-12 text-slate-300 dark:text-[#3a3d4a]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
-            </svg>
-          </div>
-          <div className="text-slate-500 dark:text-[#64748b] text-sm font-medium">
-            No cards match those filters.
-          </div>
-          <div className="text-slate-400 dark:text-[#4a5568] text-xs mt-1">
-            Try broadening your search or{' '}
-            <button
-              onClick={() => useAppStore.getState().resetFilters()}
-              className="text-[#3b82f6] hover:underline font-medium"
-            >
-              clear all filters
-            </button>
-            .
-          </div>
-        </div>
+        <EmptyState action={<button type="button" className={button} onClick={() => useAppStore.getState().resetFilters()}>Clear search and filters</button>}>
+          No cards match your search and filters.
+        </EmptyState>
       )}
 
       {hasMore && (
@@ -157,14 +135,7 @@ export default function CardGrid() {
         />
       )}
 
-      {searching && cards.length > 0 && (
-        <div className="mt-6 flex items-center justify-center gap-2 text-sm text-slate-500 dark:text-[#64748b]">
-          <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-          </svg>
-          Loading more...
-        </div>
-      )}
+      {searching && cards.length > 0 && <Loading label="Loading more…" />}
     </div>
   )
 }

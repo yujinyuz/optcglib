@@ -111,7 +111,7 @@ export default function DebugInfo() {
 
   if (loading) {
     return (
-      <div className="px-3 py-2 text-[11px] text-slate-400 dark:text-[#64748b]">
+      <div className="text-xs text-slate-600 dark:text-[#94a3b8]">
         Loading diagnostics...
       </div>
     )
@@ -119,7 +119,7 @@ export default function DebugInfo() {
 
   if (!data) {
     return (
-      <div className="px-3 py-2 text-[11px] text-amber-600 dark:text-amber-400">
+      <div className="text-xs text-amber-700 dark:text-amber-300">
         Failed to load diagnostics.
       </div>
     )
@@ -139,9 +139,9 @@ export default function DebugInfo() {
   return (
     <div className="space-y-1">
       {rows.map((row) => (
-        <div key={row.label} className="flex items-center justify-between text-[11px]">
-          <span className="text-slate-400 dark:text-[#64748b]">{row.label}</span>
-          <span className="text-slate-600 dark:text-[#94a3b8] font-medium">{row.value}</span>
+        <div key={row.label} className="flex items-center justify-between gap-3 text-xs">
+          <span className="text-slate-600 dark:text-[#94a3b8]">{row.label}</span>
+          <span className="text-slate-900 dark:text-white font-medium text-right">{row.value}</span>
         </div>
       ))}
     </div>

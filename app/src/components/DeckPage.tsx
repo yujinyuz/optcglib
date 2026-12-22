@@ -5,54 +5,22 @@ import { getNextArt } from '../lib/art'
 import { useAppStore } from '../store'
 import { artFor, latestPrice, priciest, printingFor, usePrices, yen, type ArtVariant } from '../lib/prices'
 import { useCurrency } from '../lib/useCurrency'
-import { useBackClose } from '../lib/backClose'
+import { reconcile, useBackClose } from '../lib/backClose'
+import { button, divider, field, menuItem, muted, page, popover, primaryButton, sectionTitle } from '../lib/ui'
 import { ACTIVE_KEY, DEFAULT_NAME, baseOf, changeCount, countCopies, deckWarnings, exportDeckList, fitGrid, formatDeckList, groupDeck, loadDecks, openDeck, parseDeckList, storeDecks, swapArts, type DeckEntry } from '../lib/deck'
 import { COLOR_HEX, type Card } from '../types'
 import { getExternalImageUrl } from '../utils'
 import CardCard from './CardCard'
 import CurrencyPicker from './CurrencyPicker'
+import { EmptyState, Icon, Menu, SearchField, Segmented, Stepper, Toast } from './ui'
 
 const VIEW_KEY = 'optcg-deck-view'
 const PRICES_KEY = 'optcg-deck-prices'
-
-const buttonBase = 'inline-flex items-center justify-center gap-1.5 px-3 py-1.5 min-h-11 sm:min-h-9 text-sm font-medium whitespace-nowrap rounded-lg border active:scale-95 transition-all disabled:opacity-40 disabled:pointer-events-none'
-const button = `${buttonBase} border-slate-200 dark:border-[#2e303a] bg-white dark:bg-[#1a1d2e] hover:bg-slate-100 dark:hover:bg-[#25283a]`
-const primaryButton = `${buttonBase} border-transparent bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:bg-slate-700 dark:hover:bg-slate-200`
-const menuItem = 'flex items-center gap-2.5 w-full px-3 py-2 min-h-11 sm:min-h-0 text-left text-sm hover:bg-slate-100 dark:hover:bg-[#25283a] disabled:opacity-40 disabled:pointer-events-none'
-const stepper = 'flex items-stretch h-11 sm:h-8 rounded-lg overflow-hidden bg-slate-100 dark:bg-[#25283a]'
-const stepButton = 'flex-1 min-w-0 flex items-center justify-center hover:bg-slate-200 dark:hover:bg-[#2e303a] active:bg-slate-300 dark:active:bg-[#3a3d4a] transition-colors'
-
-// Same 24px outline style as the navbar icons
-const ICONS = {
-  search: 'M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z',
-  close: 'M6 18L18 6M6 6l12 12',
-  minus: 'M6 12h12',
-  plus: 'M12 6v12M6 12h12',
-  swap: 'M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4',
-  share: 'M12 15V3m0 0L8 7m4-4l4 4M5 13v6a2 2 0 002 2h10a2 2 0 002-2v-6',
-  more: 'M5 12h.01M12 12h.01M19 12h.01',
-  save: 'M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2',
-  paste: 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 012-2h2a2 2 0 012 2M9 5h6',
-  fit: 'M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3',
-  trash: 'M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3',
-  price: 'M3 12V4a1 1 0 011-1h8l9 9-9 9-9-9zM7.5 7.5h.01',
-  bling: 'M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5L12 3z',
-  grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
-  compact: 'M4 4h4v4H4zM10 4h4v4h-4zM16 4h4v4h-4zM4 10h4v4H4zM10 10h4v4h-4zM16 10h4v4h-4zM4 16h4v4H4zM10 16h4v4h-4zM16 16h4v4h-4z',
-  grouped: 'M4 4h8M4 8h4v3H4zM10 8h4v3h-4zM4 15h8M4 19h4v2H4zM10 19h4v2h-4z',
-}
-const Icon = ({ name, className = '' }: { name: keyof typeof ICONS; className?: string }) => (
-  <svg className={`w-4 h-4 shrink-0 ${className}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={name === 'more' ? 3 : 2} aria-hidden="true">
-    <path strokeLinecap="round" strokeLinejoin="round" d={ICONS[name]} />
-  </svg>
-)
 
 const compactGrid = 'grid grid-cols-3 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-8 xl:grid-cols-10 gap-2'
 
 const VIEWS = ['grid', 'compact', 'grouped'] as const
 type View = (typeof VIEWS)[number]
-
-const field = 'min-h-11 sm:min-h-9 text-base sm:text-sm rounded-lg px-2 py-1.5 bg-white dark:bg-[#1a1d2e] border border-slate-200 dark:border-[#2e303a]'
 
 /** Deck builder: search to add cards, -/+ to adjust, share via URL (?list=...) or import from clipboard. */
 export default function DeckPage() {
@@ -73,10 +41,6 @@ export default function DeckPage() {
   const [query, setQuery] = useState('')
   const [resultsOpen, setResultsOpen] = useState(false)
   const searchRef = useRef<HTMLDivElement>(null)
-  const [menuOpen, setMenuOpen] = useState(false)
-  const searchInputRef = useRef<HTMLInputElement>(null)
-  const menuRef = useRef<HTMLDivElement>(null)
-  const menuButtonRef = useRef<HTMLButtonElement>(null)
   const [results, setResults] = useState<{ query: string; cards: Card[]; total: number } | null>(null) // query: what they answer, which lags the box
   const [message, setMessage] = useState<{ text: string; undo?: { before: DeckEntry[]; after: DeckEntry[] } } | null>(null)
   const latestEntries = useRef(entries) // for replaceDeck after an await
@@ -115,6 +79,7 @@ export default function DeckPage() {
   // Keep the URL shareable and autosave the open deck on this device
   useEffect(() => {
     setParams(text ? { list: text } : {}, { replace: true, state: active === null ? null : { deck: active } })
+    reconcile() // a card open on top keeps its own address
     if (active === null) return
     storeDecks(loadDecks().set(active, text)) // re-read: another tab may have saved other decks
     localStorage.setItem(ACTIVE_KEY, active)
@@ -159,16 +124,15 @@ export default function DeckPage() {
     return () => { cancelled = true; clearTimeout(timer) }
   }, [query, preferredLanguage, imageLanguage])
 
-  // Tap outside the search results or deck menu to close them (phones have no Escape key)
+  // Tap outside the search results to close them (phones have no Escape key)
   useEffect(() => {
-    if (!resultsOpen && !menuOpen) return
+    if (!resultsOpen) return
     const onDown = (e: PointerEvent) => {
       if (!searchRef.current?.contains(e.target as Node)) setResultsOpen(false)
-      if (!menuRef.current?.contains(e.target as Node)) setMenuOpen(false)
     }
     document.addEventListener('pointerdown', onDown)
     return () => document.removeEventListener('pointerdown', onDown)
-  }, [resultsOpen, menuOpen])
+  }, [resultsOpen])
 
   const [shot, setShot] = useState(false)
   useBackClose(shot, () => setShot(false))
@@ -204,7 +168,7 @@ export default function DeckPage() {
 
   const change = (card: Pick<Card, 'id'> & Partial<Card>, delta: number) => {
     const id = card.id.toUpperCase()
-    if ('name' in card) setCards((prev) => ({ ...prev, [id]: card as Card }))
+    if ('colors' in card) setCards((prev) => ({ ...prev, [id]: card as Card })) // the steppers pass only id and name
     setEntries((prev) => changeCount(prev, id, delta))
   }
 
@@ -303,12 +267,8 @@ export default function DeckPage() {
     localStorage.setItem(VIEW_KEY, v)
   }
 
-  const steps = (card: Pick<Card, 'id' | 'name'>, count: number, className = '') => (
-    <div className={`${stepper} ${className}`} role="group" aria-label={`Copies of ${card.name}`}>
-      <button className={stepButton} onClick={() => change(card, -1)} aria-label={`Remove one ${card.name}`}><Icon name="minus" /></button>
-      <span className="min-w-6 self-center text-center text-sm font-bold tabular-nums">{count}</span>
-      <button className={stepButton} onClick={() => change(card, 1)} aria-label={`Add one ${card.name}`}><Icon name="plus" /></button>
-    </div>
+  const steps = (card: Pick<Card, 'id' | 'name'>, count: number, className?: string) => (
+    <Stepper name={card.name} onChange={(delta) => change(card, delta)} className={className}>{count}</Stepper>
   )
 
   // Sits on the card image; the invisible edge makes it a 44px target
@@ -332,14 +292,14 @@ export default function DeckPage() {
         value={printingOf(e)?.cid}
         onChange={(ev) => { const cid = ev.target.value; setEntries((prev) => prev.map((x) => (x.id === e.id ? { ...x, cid } : x))) }}
         aria-label={`Price for ${cards[e.id]?.name ?? e.id}`}
-        className="w-full min-h-11 sm:min-h-0 truncate text-base sm:text-xs tabular-nums rounded py-0.5 text-slate-600 dark:text-[#94a3b8] bg-white dark:bg-[#1a1d2e] border border-slate-200 dark:border-[#2e303a]"
+        className="w-full min-h-11 sm:min-h-0 truncate text-base sm:text-xs tabular-nums rounded-lg py-0.5 text-slate-600 dark:text-[#94a3b8] bg-white dark:bg-[#1a1d2e] border border-slate-200 dark:border-[#2e303a]"
       >
         {printings.map((p) => <option key={p.cid} value={p.cid}>{show(latestPrice(p))} · {p.rarity} · {p.name_en ?? p.name}</option>)}
       </select>
     )
     return (
       <div className="text-center text-xs tabular-nums text-slate-600 dark:text-[#94a3b8]">
-        {price === undefined ? 'No price' : <>{show(price)}{e.count > 1 && <span className="text-slate-400 dark:text-[#64748b]"> ×{e.count}</span>}</>}
+        {price === undefined ? 'No price' : <>{show(price)}{e.count > 1 && <span className="text-slate-600 dark:text-[#94a3b8]"> ×{e.count}</span>}</>}
       </div>
     )
   }
@@ -355,7 +315,7 @@ export default function DeckPage() {
         <img src={getExternalImageUrl(card.img_url)} alt="" loading="lazy" className="w-full h-full object-cover" />
       ) : (
         <span className="p-1.5 text-xs text-left block">
-          <span className="font-mono text-slate-500 dark:text-[#64748b]">{card.base_id}</span><br />{card.name}
+          <span className="font-mono text-slate-600 dark:text-[#94a3b8]">{card.base_id}</span><br />{card.name}
         </span>
       )}
     </>
@@ -453,7 +413,7 @@ export default function DeckPage() {
   }
 
   return (
-    <div className="px-4 sm:px-6 py-4 sm:py-6 flex flex-col gap-4">
+    <div className={`${page} flex flex-col gap-4`}>
       <div className="flex items-center gap-2">
         <select className={`${field} flex-1 sm:flex-none sm:w-64 min-w-0 truncate font-bold`} value={active ?? ''} onChange={(e) => switchDeck(e.target.value)} aria-label="Deck">
           {active === null && <option value="" disabled>Shared deck (not saved)</option>}
@@ -462,58 +422,34 @@ export default function DeckPage() {
         {active === null && <button className={primaryButton} onClick={saveAs}>Save</button>}
         <button className={`${button} min-w-11 sm:ml-auto`} disabled={!entries.length} onClick={copyLink} aria-label="Share" title="Copy share link"><Icon name="share" /><span className="hidden sm:inline">Share</span></button>
         <button className={`${button} min-w-11`} disabled={!entries.length} onClick={() => setShot(true)} aria-label="Fit to screen" title="Show the whole deck on one screen; tap anywhere or press Esc to exit"><Icon name="fit" /><span className="hidden sm:inline">Fit to screen</span></button>
-        <div
-          className="relative"
-          ref={menuRef}
-          onKeyDown={(e) => { if (e.key === 'Escape' && menuOpen) { setMenuOpen(false); menuButtonRef.current?.focus() } }}
-        >
-          <button ref={menuButtonRef} className={`${button} w-11 sm:w-9 px-0`} aria-label="More" title="More" aria-expanded={menuOpen} aria-controls="deck-menu" onClick={() => setMenuOpen(!menuOpen)}><Icon name="more" /></button>
-          {menuOpen && (
-            <div
-              id="deck-menu"
-              className="absolute right-0 top-full z-30 mt-1 w-56 origin-top-right animate-[menuInSpring_150ms_var(--ease-out-quart)] py-1 rounded-lg shadow-lg border border-slate-200 dark:border-[#2e303a] bg-white dark:bg-[#1a1d2e]"
-              onClick={() => setMenuOpen(false)}
-            >
+        <Menu label="More" icon="more" buttonClass={`${button} w-11 sm:w-9 px-0`} className="w-56">
+          {(close) => (
+            <div onClick={close}>
               <button className={menuItem} onClick={saveAs}><Icon name="save" />Save as…</button>
               <button className={menuItem} onClick={importFromClipboard}><Icon name="paste" />Import from Sim</button>
               <button className={menuItem} disabled={!entries.length} onClick={exportToSim}><Icon name="share" />Export to Sim</button>
-              <div className="my-1 border-t border-slate-200 dark:border-[#2e303a]" />
+              <div className={divider} />
               <button className={`${menuItem} text-red-700 dark:text-red-400`} disabled={!entries.length} onClick={() => replaceDeck(() => [], 'Cards cleared')}><Icon name="close" />Clear cards</button>
               <button className={`${menuItem} text-red-700 dark:text-red-400`} disabled={active === null} onClick={deleteDeck}><Icon name="trash" />Delete deck</button>
             </div>
           )}
-        </div>
+        </Menu>
       </div>
 
       {/* Phones pin only the search; wider screens pin the whole row */}
       <div className="contents sm:flex sm:items-center sm:gap-2 sm:sticky sm:top-0 sm:z-20 sm:-mx-6 sm:px-6 sm:-my-2 sm:py-2 sm:bg-slate-50 sm:dark:bg-[#0f1117]">
         <div className="sticky top-0 z-20 -mx-4 px-4 -my-2 py-2 bg-slate-50 dark:bg-[#0f1117] sm:static sm:m-0 sm:p-0 sm:flex-1 sm:max-w-2xl">
           <div className="relative" ref={searchRef} onKeyDown={(e) => { if (e.key === 'Escape') setResultsOpen(false) }}>
-            <Icon name="search" className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-[#94a3b8] pointer-events-none" />
-            <input
-              ref={searchInputRef}
-              type="text"
-              enterKeyHint="search"
-              autoComplete="off"
+            <SearchField
               value={query}
               onChange={(e) => { setQuery(e.target.value); setResultsOpen(true) }}
               onFocus={() => setResultsOpen(true)}
-              onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} // hides the phone keyboard
               placeholder="Add cards by name, effect or number"
               aria-label="Search cards to add"
-              className="w-full h-11 sm:h-9 pl-9 pr-11 text-base sm:text-sm rounded-lg bg-white dark:bg-[#1a1d2e] placeholder-slate-500 dark:placeholder-[#94a3b8] border border-slate-300 dark:border-[#3a3d4a] focus:outline-none focus:border-[#3b82f6] focus:ring-2 focus:ring-[#3b82f6]/40"
+              onClear={query ? () => setQuery('') : undefined}
             />
-            {query && (
-              <button
-                className="absolute right-0 top-0 h-full w-11 sm:w-9 flex items-center justify-center rounded-lg text-slate-500 dark:text-[#94a3b8] hover:text-slate-900 dark:hover:text-white"
-                onClick={() => { setQuery(''); searchInputRef.current?.focus() }}
-                aria-label="Clear search"
-              >
-                <Icon name="close" />
-              </button>
-            )}
             {resultsOpen && query.trim() && results && (results.cards.length > 0 || results.query === query) && (
-              <div className="absolute left-0 right-0 top-full mt-1 max-h-[60dvh] animate-[modalOverlayIn_100ms_var(--ease-out-quart)] overflow-y-auto overscroll-contain rounded-lg shadow-xl border border-slate-200 dark:border-[#2e303a] bg-white dark:bg-[#1a1d2e] text-sm">
+              <div className={`absolute left-0 right-0 top-full mt-1 max-h-[60dvh] animate-[modalOverlayIn_100ms_var(--ease-out-quart)] overflow-y-auto overscroll-contain text-sm ${popover}`}>
                 {results.cards.length === 0 ? (
                   <p className="px-3 py-4 text-slate-600 dark:text-[#94a3b8]">No cards match “{query.trim()}”.</p>
                 ) : (
@@ -533,7 +469,7 @@ export default function DeckPage() {
 
         <div className="flex flex-wrap items-center gap-2 sm:contents">
           <button
-            className={`${button} aria-pressed:border-[#3b82f6] aria-pressed:bg-blue-50 aria-pressed:text-blue-700 dark:aria-pressed:border-[#60a5fa] dark:aria-pressed:bg-[#3b82f6]/15 dark:aria-pressed:text-blue-300`}
+            className={button}
             aria-pressed={showPrices}
             disabled={!prices}
             onClick={togglePrices}
@@ -543,20 +479,13 @@ export default function DeckPage() {
           <button className={button} disabled={!blingable.length} onClick={toggleBling}>
             <Icon name="bling" className="hidden sm:block" />{allMaxed ? 'Use base arts' : 'Max bling'}
           </button>
-          <span className="ml-auto inline-flex p-0.5 rounded-lg bg-slate-200/70 dark:bg-[#25283a] text-sm font-medium" role="group" aria-label="View">
-            {VIEWS.map((v) => (
-              <button
-                key={v}
-                aria-pressed={view === v}
-                aria-label={v}
-                title={v}
-                onClick={() => pickView(v)}
-                className={`inline-flex items-center justify-center gap-1.5 w-11 lg:w-auto lg:px-2.5 h-10 sm:h-8 rounded-md capitalize transition-colors ${view === v ? 'bg-white dark:bg-[#0f1117] shadow-sm text-slate-900 dark:text-white' : 'text-slate-600 dark:text-[#94a3b8] hover:text-slate-900 dark:hover:text-white'}`}
-              >
-                <Icon name={v} /><span className="hidden lg:inline">{v}</span>
-              </button>
-            ))}
-          </span>
+          <Segmented
+            label="View"
+            value={view}
+            options={VIEWS.map((v) => ({ value: v, title: v[0].toUpperCase() + v.slice(1), label: <><Icon name={v} /><span className="hidden lg:inline capitalize">{v}</span></> }))}
+            onChange={pickView}
+            className="ml-auto"
+          />
         </div>
       </div>
 
@@ -604,31 +533,29 @@ export default function DeckPage() {
         <CurrencyPicker {...currency} />
       )}
 
-      {/* Fixed, so feedback shows wherever the page is scrolled */}
-      <div role="status" className="fixed inset-x-0 bottom-[calc(var(--tab-bar)+1.5rem)] z-40 flex justify-center px-4 pointer-events-none">
-        {message && <span key={message.text} className="animate-[fadeInUp_200ms_var(--ease-out-quart)] flex items-center gap-3 pointer-events-auto px-4 py-2 rounded-lg shadow-lg text-sm font-medium bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900">
+      {message && (
+        <Toast key={message.text}>
           {message.text}
           {message.undo?.after === entries && (
-            <button className="-my-2 min-h-11 px-2 font-bold underline" onClick={() => { setEntries(message.undo!.before); setMessage(null) }}>Undo</button>
+            <button type="button" className="min-h-11 px-2 font-bold underline" onClick={() => { setEntries(message.undo!.before); setMessage(null) }}>Undo</button>
           )}
-        </span>}
-      </div>
+        </Toast>
+      )}
 
       {missing.length > 0 && (
         <div role="alert" className="text-sm text-amber-700 dark:text-amber-300">Not found: {missing.join(', ')}</div>
       )}
 
       {entries.length === 0 && (
-        <div className="mt-12 text-center text-sm text-slate-600 dark:text-[#94a3b8]">
-          <p>Search above to add cards, or copy a list like <code>4xOP16-002</code> and import it.</p>
-          <button className={`${button} mt-3 text-slate-900 dark:text-white`} onClick={importFromClipboard}><Icon name="paste" />Import from Sim</button>
-        </div>
+        <EmptyState action={<button className={button} onClick={importFromClipboard}><Icon name="paste" />Import from Sim</button>}>
+          Search above to add cards, or copy a list like <code>4xOP16-002</code> and import it.
+        </EmptyState>
       )}
 
       {grouped ? mainGroups.map((g) => (
         <section key={g.category} className="space-y-2">
-          <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-            {g.category === 'Don' ? 'DON!!' : `${g.category}s`} <span className="font-normal tabular-nums text-slate-600 dark:text-[#94a3b8]">{g.count}</span>
+          <h2 className={sectionTitle}>
+            {g.category === 'Don' ? 'DON!!' : `${g.category}s`} <span className={`font-normal tabular-nums ${muted}`}>{g.count}</span>
           </h2>
           <div className={compactGrid}>{g.entries.map((e) => compactCard(e, cards[e.id]!))}</div>
         </section>

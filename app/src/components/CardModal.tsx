@@ -6,13 +6,9 @@ import { useCardData } from '../lib/useCardData'
 import { useBackClose } from '../lib/backClose'
 import CardDetailContent from './CardDetailContent'
 import DeckStepper from './DeckStepper'
+import { EmptyState, Icon, Loading } from './ui'
 
-const barButton = 'w-12 h-12 shrink-0 flex items-center justify-center rounded-xl text-slate-700 dark:text-[#cbd5e1] active:bg-slate-200 dark:active:bg-[#25283a] disabled:opacity-30 transition-colors touch-manipulation'
-const BarIcon = ({ d }: { d: string }) => (
-  <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
-    <path strokeLinecap="round" strokeLinejoin="round" d={d} />
-  </svg>
-)
+const barButton = 'w-12 h-11 shrink-0 flex items-center justify-center rounded-lg text-slate-700 dark:text-[#cbd5e1] active:bg-slate-200 dark:active:bg-[#25283a] disabled:opacity-30 transition-colors touch-manipulation'
 
 interface CardModalProps {
   cardId: string
@@ -21,6 +17,8 @@ interface CardModalProps {
 
 export default function CardModal({ cardId, onClose }: CardModalProps) {
   const [closing, setClosing] = useState(false)
+  const sheetRef = useRef<HTMLDivElement>(null)
+  const drag = useRef<{ x: number; y: number; at: number; offset: number; active: boolean } | null>(null)
   const contentRef = useRef<HTMLDivElement>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
   const slideFrom = useRef(0) // side the next card enters from: 1 right, -1 left, 0 no slide
@@ -38,7 +36,8 @@ export default function CardModal({ cardId, onClose }: CardModalProps) {
   const reducedMotion = prefersReducedMotion()
 
   // The grid lists base ids; an alt art (OP01-001_p1) still sits at its base card's place
-  const currentIndex = cards.findIndex((c) => c.id === baseOf(cardId))
+  const baseId = baseOf(cardId)
+  const currentIndex = cards.findIndex((c) => c.id === baseId)
   const hasPrev = currentIndex > 0
   const hasNext = currentIndex >= 0 && currentIndex < cards.length - 1
 
@@ -73,7 +72,7 @@ export default function CardModal({ cardId, onClose }: CardModalProps) {
 
   useEffect(() => {
     if (contentRef.current) contentRef.current.scrollTop = 0
-  }, [cardId])
+  }, [baseId]) // not on another art of the same card: picking one scrolls by itself
 
   // Prev/next: the new card enters from the side it came from, once its data is in
   useLayoutEffect(() => {
@@ -90,7 +89,56 @@ export default function CardModal({ cardId, onClose }: CardModalProps) {
     setClosing(true)
     setTimeout(onClose, reducedMotion ? 100 : 200)
   }, [onClose, reducedMotion])
-  useBackClose(true, handleClose)
+  useBackClose(true, handleClose, `/c/${cardId}`)
+
+  // Phones: pull the sheet down to close it, from the handle or from the top of the card
+  const sheetShown = !!card && !loading
+  useEffect(() => {
+    const sheet = sheetRef.current
+    if (!sheetShown || !sheet) return
+    const settle = () => {
+      sheet.style.transition = 'transform 200ms var(--ease-out-quart)'
+      sheet.style.transform = ''
+    }
+    const onStart = (e: TouchEvent) => {
+      if (drag.current?.active) settle() // a second finger ends the drag
+      const scrolled = contentRef.current!.contains(e.target as Node) && contentRef.current!.scrollTop > 0
+      const { clientX: x, clientY: y } = e.touches[0]
+      drag.current = e.touches.length > 1 || scrolled || window.innerWidth >= 640 ? null : { x, y, at: e.timeStamp, offset: 0, active: false }
+    }
+    const onMove = (e: TouchEvent) => {
+      const d = drag.current
+      if (!d) return
+      const dy = e.touches[0].clientY - d.y
+      if (!d.active) {
+        if (dy <= Math.abs(e.touches[0].clientX - d.x)) { drag.current = null; return } // a scroll, or a swipe to the next card
+        d.active = true
+        touchStart.current = null
+        sheet.style.transition = 'none'
+      }
+      if (e.cancelable) e.preventDefault() // no scroll or pull-to-refresh meanwhile
+      d.offset = Math.max(0, dy)
+      sheet.style.transform = `translateY(${d.offset}px)`
+    }
+    const onEnd = (e: TouchEvent) => {
+      const d = drag.current
+      drag.current = null
+      if (!d?.active) return
+      const flicked = d.offset > 40 && e.timeStamp - d.at < 250
+      if (e.type === 'touchend' && (d.offset > 120 || flicked)) handleClose() // sheetOut carries on from here
+      else settle()
+    }
+    sheet.addEventListener('touchstart', onStart, { passive: true })
+    sheet.addEventListener('touchmove', onMove, { passive: false }) // React's own are passive, so can't preventDefault
+    sheet.addEventListener('touchend', onEnd)
+    sheet.addEventListener('touchcancel', onEnd)
+    return () => {
+      sheet.removeEventListener('touchstart', onStart)
+      sheet.removeEventListener('touchmove', onMove)
+      sheet.removeEventListener('touchend', onEnd)
+      sheet.removeEventListener('touchcancel', onEnd)
+    }
+  }, [sheetShown, handleClose])
 
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
     if (e.key === 'Escape') handleClose()
@@ -116,13 +164,10 @@ export default function CardModal({ cardId, onClose }: CardModalProps) {
 
   let inner: React.ReactNode
   if (loading) {
-    inner = <div className="w-8 h-8 border-2 border-slate-200 dark:border-[#2e303a] border-t-[#3b82f6] rounded-full animate-spin" />
+    inner = <div className="bg-white dark:bg-[#1a1d2e] rounded-2xl px-6"><Loading label="Loading card…" /></div>
   } else if (!card) {
     inner = (
-      <div className="bg-white dark:bg-[#1a1d2e] rounded-2xl p-6 text-center">
-        <div className="text-4xl mb-3">🏴‍☠️</div>
-        <div className="text-slate-500 dark:text-[#64748b] text-sm">Card not found</div>
-      </div>
+      <div className="bg-white dark:bg-[#1a1d2e] rounded-2xl px-6"><EmptyState>Card not found.</EmptyState></div>
     )
   } else {
     inner = (
@@ -135,9 +180,7 @@ export default function CardModal({ cardId, onClose }: CardModalProps) {
             style={{ transition: 'scale 150ms var(--ease-out-quart), box-shadow 150ms var(--ease-out-quart)' }}
             aria-label="Previous card"
           >
-            <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
-            </svg>
+            <Icon name="left" size="w-6 h-6" />
           </button>
         )}
 
@@ -149,13 +192,12 @@ export default function CardModal({ cardId, onClose }: CardModalProps) {
             style={{ transition: 'scale 150ms var(--ease-out-quart), box-shadow 150ms var(--ease-out-quart)' }}
             aria-label="Next card"
           >
-            <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
-            </svg>
+            <Icon name="right" size="w-6 h-6" />
           </button>
         )}
 
         <div
+          ref={sheetRef}
           className={`relative w-full max-w-lg h-[calc(100dvh-1.5rem)] sm:h-auto sm:max-h-[90dvh] flex flex-col overflow-hidden rounded-t-2xl sm:rounded-2xl bg-white dark:bg-[#1a1d2e] shadow-2xl ${
             closing
               ? 'animate-[sheetOut_200ms_var(--ease-out-quart)_forwards] sm:animate-[modalContentOutSpring_200ms_var(--ease-out-quart)_forwards]'
@@ -163,6 +205,7 @@ export default function CardModal({ cardId, onClose }: CardModalProps) {
           }`}
           onClick={(e) => e.stopPropagation()}
         >
+        <div className="sm:hidden shrink-0 flex justify-center pt-3 pb-1" aria-hidden="true"><div className="w-10 h-1.5 rounded-full bg-slate-300 dark:bg-[#3a3d4a]" /></div>
         <div
           ref={contentRef}
           className="flex-1 min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain"
@@ -171,13 +214,11 @@ export default function CardModal({ cardId, onClose }: CardModalProps) {
           {/* Close button */}
           <button
             onClick={handleClose}
-            className="hidden sm:flex sticky top-3 mt-3 mr-3 ml-auto -mb-14 z-10 w-11 h-11 rounded-full bg-white/90 dark:bg-black/60 text-slate-500 dark:text-[#94a3b8] hover:text-slate-900 dark:hover:text-white shadow-md hover:shadow-lg hover:scale-105 transition-all items-center justify-center"
+            className="hidden sm:flex sticky top-3 mt-3 mr-3 ml-auto -mb-14 z-10 w-11 h-11 rounded-full bg-white/90 dark:bg-black/60 text-slate-600 dark:text-[#94a3b8] hover:text-slate-900 dark:hover:text-white shadow-md hover:shadow-lg hover:scale-105 transition-all items-center justify-center"
             style={{ transition: 'scale 150ms var(--ease-out-quart), box-shadow 150ms var(--ease-out-quart), color 150ms' }}
             aria-label="Close"
           >
-            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-            </svg>
+            <Icon name="close" size="w-5 h-5" />
           </button>
 
           <div ref={bodyRef} className="px-4 py-4 sm:py-6">
@@ -196,10 +237,10 @@ export default function CardModal({ cardId, onClose }: CardModalProps) {
 
         {/* Phones: every control within thumb reach, none of them over the art */}
         <div className="sm:hidden shrink-0 flex items-center gap-1 px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] border-t border-slate-200 dark:border-[#2e303a]">
-          <button type="button" className={barButton} onClick={handleClose} aria-label="Close"><BarIcon d="M6 18L18 6M6 6l12 12" /></button>
+          <button type="button" className={barButton} onClick={handleClose} aria-label="Close"><Icon name="close" size="w-6 h-6" /></button>
           <DeckStepper card={card} />
-          <button type="button" className={barButton} onClick={goPrev} disabled={!hasPrev} aria-label="Previous card"><BarIcon d="M15 19l-7-7 7-7" /></button>
-          <button type="button" className={barButton} onClick={goNext} disabled={!hasNext} aria-label="Next card"><BarIcon d="M9 5l7 7-7 7" /></button>
+          <button type="button" className={barButton} onClick={goPrev} disabled={!hasPrev} aria-label="Previous card"><Icon name="left" size="w-6 h-6" /></button>
+          <button type="button" className={barButton} onClick={goNext} disabled={!hasNext} aria-label="Next card"><Icon name="right" size="w-6 h-6" /></button>
         </div>
         </div>
       </>
@@ -211,6 +252,7 @@ export default function CardModal({ cardId, onClose }: CardModalProps) {
       className={`fixed inset-0 z-50 flex justify-center bg-black/50 sm:items-center sm:p-4 overflow-hidden ${card ? 'items-end' : 'items-center'}`}
       role="dialog"
       aria-modal="true"
+      aria-label={card?.name ?? 'Card'}
       onClick={handleClose}
       style={overlayStyle}
     >

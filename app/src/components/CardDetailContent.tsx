@@ -5,8 +5,10 @@ import { createPortal } from 'react-dom'
 import type { Card } from '../types'
 import { COLOR_HEX, RARITY_SHORT, RARITY_FULL, CATEGORY_COLORS } from '../types'
 import { decodeHtmlEntities, escapeHtml, renderCardText, highlightSearchText, linkCardNames, getAttributeIcon, getAttributeColor, getTextColorForBg, costCircleBg, getExternalImageUrl, groupImagesByLanguage } from '../utils'
+import { button, muted, sectionTitle } from '../lib/ui'
 import ImageLoader from './ImageLoader'
 import PriceLinks from './PriceLinks'
+import { Icon, Toast } from './ui'
 import { prefersReducedMotion } from '../lib/spring'
 import { useBackClose } from '../lib/backClose'
 
@@ -39,21 +41,21 @@ function CardImageGallery({ variants, selectedImgUrl, onAltImageClick }: CardIma
         {groups.map(([label, images]) =>
           images.length > 0 && (
             <div key={label}>
-              <div className="text-[10px] text-slate-400 dark:text-[#64748b] uppercase tracking-wider font-semibold mb-1.5">{label}</div>
+              <div className={`mb-1.5 text-xs ${muted}`}>{label}</div>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 {images.map((img) => (
                   <div key={img.imgUrl} className="flex flex-col items-center gap-1">
                     <ImageLoader
                       src={getExternalImageUrl(img.imgUrl)}
                       alt=""
-                      className={`w-full aspect-[5/7] rounded-lg shadow-md cursor-pointer ${img.imgUrl === selectedImgUrl ? 'ring-2 ring-[#3b82f6]' : ''}`}
+                      className={`w-full aspect-[5/7] rounded-lg shadow-md cursor-pointer ${img.imgUrl === selectedImgUrl ? 'ring-2 ring-[#2563eb] dark:ring-[#60a5fa]' : ''}`}
                       onClick={() => onAltImageClick(img.imgUrl)}
                     />
                     <a
                       href={img.imgUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-[10px] text-slate-500 dark:text-[#64748b] hover:text-[#3b82f6] dark:hover:text-[#60a5fa] hover:underline"
+                      className="text-xs text-slate-600 dark:text-[#94a3b8] hover:text-[#2563eb] dark:hover:text-[#60a5fa] hover:underline"
                     >
                       {img.packName || ''}{img.variantSuffix}
                     </a>
@@ -73,7 +75,7 @@ function CardImageGallery({ variants, selectedImgUrl, onAltImageClick }: CardIma
       {groups.map(([label, images]) =>
         images.length > 0 && (
           <div key={label}>
-            <div className="text-[10px] text-slate-400 dark:text-[#64748b] uppercase tracking-wider font-semibold mb-1.5">{label}</div>
+            <div className={`mb-1.5 text-xs ${muted}`}>{label}</div>
             <div className="flex flex-wrap gap-1.5">
               {images.filter(img => img.packName).map((img) => (
                 <a
@@ -81,12 +83,10 @@ function CardImageGallery({ variants, selectedImgUrl, onAltImageClick }: CardIma
                   href={img.imgUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-xs bg-white dark:bg-[#1a1d2e] border border-slate-200 dark:border-[#2e303a] rounded-md px-2.5 py-1 text-slate-600 dark:text-[#94a3b8] hover:text-slate-900 dark:hover:text-white hover:border-[#3b82f6] transition-all"
+                  className="inline-flex items-center gap-1 text-xs bg-white dark:bg-[#1a1d2e] border border-slate-200 dark:border-[#2e303a] rounded-md px-2.5 py-1 text-slate-600 dark:text-[#94a3b8] hover:text-slate-900 dark:hover:text-white hover:border-[#2563eb] transition-all"
                 >
                   {img.packName}{img.variantSuffix}
-                  <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-                  </svg>
+                  <Icon name="external" size="w-3 h-3" />
                 </a>
               ))}
             </div>
@@ -122,11 +122,26 @@ export default function CardDetailContent({
     setSelectedCard(null)
     setFilters({ search: name, searchScopes: ['name'] })
   }
+  const [shareMessage, setShareMessage] = useState('')
+  const share = async () => {
+    const url = `${window.location.origin}/c/${card.id}`
+    // Phones get the share sheet; with a mouse, copying is quicker
+    if (navigator.share && window.matchMedia('(pointer: coarse)').matches) return navigator.share({ url }).catch(() => {}) // dismissed
+    setShareMessage(await navigator.clipboard.writeText(url).then(() => 'Card link copied', () => "Couldn't copy the link"))
+    setTimeout(() => setShareMessage(''), 2500)
+  }
+
   const [zoomed, setZoomed] = useState<string | null>(null)
   useBackClose(zoomed !== null, () => setZoomed(null))
 
   const pick = (url: string) => {
-    setPicked({ cardId: card.id, url })
+    // Each art is its own card id; open it, so the address and the deck button follow the art shown
+    const art = cardVariants.find((v) => v.images.some((img) => img.imgUrl === url))!.card
+    setPicked({ cardId: art.id, url })
+    if (art.id !== card.id) {
+      if (variant === 'modal') useAppStore.getState().setSelectedCard(art)
+      else navigate(`/c/${art.id}`, { replace: true })
+    }
     // The gallery sits below; bring the main image into view (works in the modal and on the page)
     mainImageRef.current?.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
   }
@@ -161,7 +176,7 @@ export default function CardDetailContent({
   return (
     <>
       {/* Card profile */}
-      <div className="relative rounded-2xl overflow-hidden bg-white dark:bg-[#1a1d2e] shadow-xl shadow-black/10 dark:shadow-black/30">
+      <div className={`relative overflow-hidden rounded-xl bg-white dark:bg-[#1a1d2e] ${isModal ? '' : 'shadow-md shadow-black/5'}`}>
         {/* Vertical counter strip — left edge */}
         {(!showImages || !mainUrl) && card.counter !== null && (
           <div className="absolute left-0 top-1/2 -translate-y-1/2 z-10 flex items-center justify-center bg-slate-900 dark:bg-black w-4 py-3 rounded-r shadow-md">
@@ -240,12 +255,10 @@ export default function CardDetailContent({
               href={mainUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center justify-center w-14 h-14 rounded-full bg-white dark:bg-[#1a1d2e] text-slate-400 dark:text-[#64748b] hover:text-[#3b82f6] shadow-md hover:scale-110 transition-all"
+              className="flex items-center justify-center w-14 h-14 rounded-full bg-white dark:bg-[#1a1d2e] text-slate-600 dark:text-[#94a3b8] hover:text-[#3b82f6] shadow-md hover:scale-110 transition-all"
               title="Open card image in new tab"
             >
-              <svg className="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-              </svg>
+              <Icon name="external" size="w-7 h-7" />
             </a>
           </div>
         )}
@@ -253,7 +266,7 @@ export default function CardDetailContent({
         {/* Card Effect */}
         {(card.effect || card.trigger_text) && (
           <div className={`${px} pb-3`}>
-            <div className={`mt-3 rounded-xl bg-white dark:bg-[#0f1117] ${p}`} onClick={onCardRefClick}>
+            <div className={`mt-3 rounded-lg bg-slate-50 dark:bg-[#0f1117] ${p}`} onClick={onCardRefClick}>
               {card.effect && (
                 <div
                   className="text-sm text-slate-900 dark:text-white leading-relaxed"
@@ -286,11 +299,11 @@ export default function CardDetailContent({
 
           <h1 className="mt-0.5 text-2xl text-slate-900 dark:text-white text-center leading-snug card-name">
             <span dangerouslySetInnerHTML={{ __html: highlightSearchText(escapeHtml(decodeHtmlEntities(card.name)), search) }} />
-            {variantSuffix && <span className="text-sm font-normal text-slate-400 dark:text-[#64748b]">{variantSuffix}</span>}
+            {variantSuffix && <span className="text-sm font-normal text-slate-600 dark:text-[#94a3b8]">{variantSuffix}</span>}
           </h1>
 
           {card.types.length > 0 && (
-            <div className="mt-0.5 text-sm text-center text-slate-500 dark:text-[#94a3b8]">
+            <div className="mt-0.5 text-sm text-center text-slate-600 dark:text-[#94a3b8]">
               <span dangerouslySetInnerHTML={{ __html: highlightSearchText(escapeHtml(card.types.join(' / ')), search) }} />
             </div>
           )}
@@ -300,7 +313,7 @@ export default function CardDetailContent({
             <div className="mt-0.5 text-sm text-center truncate">
               {card.attributes.map((attr, i) => (
                 <span key={attr} style={{ color: getAttributeColor(attr) }}>
-                  {attr}{i < card.attributes.length - 1 && <span className="text-slate-500 dark:text-[#94a3b8]"> / </span>}
+                  {attr}{i < card.attributes.length - 1 && <span className="text-slate-600 dark:text-[#94a3b8]"> / </span>}
                 </span>
               ))}
             </div>
@@ -332,30 +345,33 @@ export default function CardDetailContent({
         </div>
       </div>
 
+      <button type="button" className={`${button} w-full mt-3`} onClick={share}><Icon name="share" />Share card</button>
+      {shareMessage && <Toast>{shareMessage}</Toast>}
+
       {/* Price links */}
       <PriceLinks baseId={card.base_id} />
 
       {/* Image variants / card images */}
       {cardVariants.length > 0 && (
-        <div className="mt-4">
-          <h3 className="text-[11px] text-slate-500 dark:text-[#64748b] uppercase tracking-wider font-semibold mb-2">
-            Card Images
-          </h3>
+        <div className="mt-6">
+          <h2 className={`${sectionTitle} mb-2`}>
+            Card images
+          </h2>
           <CardImageGallery variants={cardVariants} selectedImgUrl={mainUrl} {...(showImages ? { onAltImageClick: pick } : {})} />
         </div>
       )}
 
       {/* Packs */}
       {cardPacks.length > 0 && (
-        <div className="mt-4">
-          <h3 className="text-[11px] text-slate-500 dark:text-[#64748b] uppercase tracking-wider font-semibold mb-2">
+        <div className="mt-6">
+          <h2 className={`${sectionTitle} mb-2`}>
             Found in
-          </h3>
+          </h2>
           <div className="flex flex-wrap gap-1.5">
             {cardPacks.map((pack) => (
               <span
                 key={pack.packId}
-                className="text-[11px] bg-slate-100 dark:bg-[#13151f] border border-slate-200 dark:border-[#2e303a] rounded-md px-2 py-0.5 text-slate-600 dark:text-[#94a3b8]"
+                className="text-xs bg-slate-100 dark:bg-[#25283a] rounded-md px-2 py-1 text-slate-600 dark:text-[#94a3b8]"
                 title={pack.label}
               >
                 {pack.rawTitle}

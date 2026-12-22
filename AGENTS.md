@@ -117,7 +117,7 @@ User text in `LIKE` patterns is escaped (`ESCAPE '\\'`), so `%` and `_` are lite
 
 ## Filter state architecture
 
-**Filters are URL-synced.** The store reads initial filters from `URLSearchParams` on init, and writes back via `history.replaceState` on every change.
+**Filters are URL-synced.** The store reads initial filters from `URLSearchParams` on init, and writes back via `history.replaceState` on every change. An open card modal shows `/c/<id>` instead, without telling the router (`lib/backClose.ts`), so the page underneath stays mounted.
 
 | URL param | Maps to |
 |-----------|---------|
@@ -141,6 +141,7 @@ Always clean up unused imports and variables.
 
 ## UI/UX constraints
 
+- **Shared look**: buttons, fields, pills, menus and text colors are class strings in `src/lib/ui.ts`; `Icon`, `SearchField`, `Segmented`, `Switch`, `Stepper`, `Menu`, `Modal`, `Toast`, `EmptyState` and `Loading` are in `src/components/ui.tsx`. Use these before styling a control by hand. Toasts render into `#toasts` in `index.html`.
 - **Card display order**: Category → Name → Type (tile and detail view)
 - **Mobile scroll**: Use `min-h-screen`; `dvh` units break DevTools mobile emulation
 - **iOS Safari**: Inputs zoom on font-size < 16px — use `text-base` on mobile, `text-sm` at `sm:` breakpoint
