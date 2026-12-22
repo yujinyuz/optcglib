@@ -31,7 +31,7 @@ function formatDate(iso: string): string {
 
 async function fetchDbSize(): Promise<number | null> {
   try {
-    const res = await fetch('/optcg.db', { method: 'HEAD', cache: 'no-store' })
+    const res = await fetch('/optcg.db.bin', { method: 'HEAD', cache: 'no-store' })
     const len = res.headers.get('content-length')
     return len ? parseInt(len, 10) : null
   } catch {
@@ -128,7 +128,7 @@ export default function DebugInfo() {
   const rows = [
     { label: 'Build', value: `${formatDate(data.buildTime)} (${data.gitCommit})` },
     { label: 'Cards', value: data.totalCards.toLocaleString() },
-    { label: 'DB size', value: data.dbSize ? formatBytes(data.dbSize) : 'unknown' },
+    { label: 'DB download', value: data.dbSize ? formatBytes(data.dbSize) : 'unknown' },
     { label: 'Service worker', value: data.swState },
     { label: 'Standalone', value: data.isStandalone ? 'yes' : 'no' },
     { label: 'Storage', value: data.storageUsed && data.storageQuota ? `${formatBytes(data.storageUsed)} / ${formatBytes(data.storageQuota)}` : 'unavailable' },

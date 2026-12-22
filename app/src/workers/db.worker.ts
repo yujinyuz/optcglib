@@ -19,13 +19,16 @@ self.onmessage = async (e: MessageEvent<{ type: string; id: string; payload?: un
     // Special case: init doesn't need db guard and sets the db
     if (type === 'init') {
       const SQL = await initSqlJs({ locateFile: (file: string) => `/${file}` });
-      const response = await fetch('/optcg.db');
-      const bytes = new Uint8Array(await response.arrayBuffer());
-      // A missing file comes back as the SPA's index.html with HTTP 200, so check the SQLite header too
-      if (!response.ok || new TextDecoder().decode(bytes.subarray(0, 15)) !== 'SQLite format 3') {
+      // Gzipped, but not named .gz: some servers and Android's asset packer unpack .gz files themselves
+      const response = await fetch('/optcg.db.bin');
+      const file = await response.blob();
+      const magic = new Uint8Array(await file.slice(0, 2).arrayBuffer());
+      // A missing file comes back as the SPA's index.html with HTTP 200, so check the gzip header too
+      if (!response.ok || magic[0] !== 0x1f || magic[1] !== 0x8b) {
         throw new Error(`Could not load the card database (HTTP ${response.status})`);
       }
-      db = new SQL.Database(bytes);
+      const unzipped = file.stream().pipeThrough(new DecompressionStream('gzip'));
+      db = new SQL.Database(new Uint8Array(await new Response(unzipped).arrayBuffer()));
 
       self.postMessage({ type: 'init-done', id });
       return;

@@ -4,7 +4,9 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "predev": "cp ../optcg.db public/optcg.db",
+    "db": "gzip -9nc ../optcg.db > public/optcg.db.bin",
+    "predev": "npm run db",
+    "prebuild": "npm run db",
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",

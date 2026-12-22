@@ -10,7 +10,7 @@ import initSqlJs from 'sql.js'
 // Fingerprint of the pack list: the app prompts only when a build adds/changes packs,
 // not on every nightly reseed (which rewrites the file even when only a promo or typo changed)
 const dbHash = await (async () => {
-  const db = new (await initSqlJs()).Database(readFileSync('public/optcg.db'))
+  const db = new (await initSqlJs()).Database(readFileSync('../optcg.db'))
   const [res] = db.exec('SELECT id, language FROM packs ORDER BY id, language')
   return createHash('md5').update(JSON.stringify(res?.values ?? [])).digest('hex')
 })()
@@ -69,7 +69,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,wasm,db}'],
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,wasm,bin}'],
         maximumFileSizeToCacheInBytes: 32 * 1024 * 1024, // 32MB headroom for the wasm/DB
         cleanupOutdatedCaches: true,
         runtimeCaching: [

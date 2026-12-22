@@ -24,7 +24,7 @@ Offline-first One Piece TCG card database browser. Vite + React 19 + TypeScript 
       utils.ts             — HTML entity decode, keyword highlighting
       components/          — React components
     public/
-      optcg.db          — generated DB served to browser (copied from root; ignored by git)
+      optcg.db.bin      — gzipped DB served to browser (built from root; ignored by git)
       sql-wasm-browser.wasm  — sql.js binary (auto-copied by build)
 ```
 
@@ -35,7 +35,7 @@ Offline-first One Piece TCG card database browser. Vite + React 19 + TypeScript 
 | Build | `cd app && npm run build` | `tsc -b && vite build`. Must run from `app/`. |
 | Dev server | `cd app && npm run dev` | Vite dev server |
 | Re-seed DB | `python3 seed.py --clean` | Creates `optcg.db` at root. English is the primary source; English-Asia fills gaps, Japanese adds translations and images. |
-| Copy DB to app | `cp optcg.db app/public/optcg.db` | Generates the browser DB after every re-seed; do not commit this copy. |
+| Compress DB for app | `cd app && npm run db` | Gzips root `optcg.db` into `app/public/optcg.db.bin`; `dev` and `build` run it first. Do not commit it. |
 | Update prices | `python3 scrape_prices.py [--sets op16]` | Pages through Yuyu-tei's search (600 listings a page, 3s apart, under a minute) into `app/public/prices.json` (committed). A price point is appended only when it changed. The app's `/prices` page searches every listing (the home page's `queryCards` search, plus rarity and "parallel") and lists the changes per scrape date (`?find=`, `?date=`, `?show=up\|down`, `?sort=`, `?price=`; options in `lib/prices.ts`). Starred listings are kept in localStorage `optcg-watchlist`; the currency setting is shared with the deck page (`lib/useCurrency.ts`). Run locally: Yuyu-tei blocks GitHub runners, so `update-prices.yml` is manual only. |
 | Lint | `cd app && npm run lint` | ESLint only. |
 | Test | `cd app && npm test` / `python3 -m unittest discover tests` | `node --test` (no deps): search parsing, deck, prices, and `tests/queries.test.ts` runs the real SQL against root `optcg.db`. unittest for `seed.py` and `scrape_prices.py`. |
@@ -111,7 +111,8 @@ User text in `LIKE` patterns is escaped (`ESCAPE '\\'`), so `%` and `_` are lite
 
 ### PWA constraints
 
-- DB size: ~11.4MB
+- DB size: ~11.5MB, shipped gzipped (~2.7MB) as `optcg.db.bin`; the worker unpacks it with `DecompressionStream`
+- Any byte change to the DB makes every user download it again, so `update-db.yml` commits it only when its contents changed
 - Workbox `maximumFileSizeToCacheInBytes` is 32MB — the DB must stay under it to be cached offline
 
 ## Filter state architecture
@@ -152,7 +153,7 @@ Always clean up unused imports and variables.
 ```bash
 cd vendor/punk-records && git pull && cd ../..
 python3 seed.py --clean
-cp optcg.db app/public/
+cd app && npm run db
 ```
 
 When upstream adds new packs (e.g. OP17), they are automatically added to `pack_sort_order.txt` at the top (newest first).
