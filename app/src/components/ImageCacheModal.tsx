@@ -4,6 +4,7 @@ import { queryImageUrlsBySets, queryAllSetImageUrls } from '../db'
 import { getExternalImageUrl } from '../utils'
 import { cachedImageUrls, dropFailedImages, loadImage } from '../lib/imageCache'
 import { prefersReducedMotion } from '../lib/spring'
+import { useBackClose } from '../lib/backClose'
 
 /* ── Component ───────────────────────────────────────────────── */
 
@@ -41,6 +42,7 @@ export default function ImageCacheModal({ isOpen, onClose }: ImageCacheModalProp
     setClosing(true)
     setTimeout(onClose, reducedMotion ? 100 : 200)
   }, [onClose, reducedMotion])
+  useBackClose(isOpen, handleClose)
 
   const refreshSetStatus = useCallback(async () => {
     const [allUrls, cachedSet] = await Promise.all([

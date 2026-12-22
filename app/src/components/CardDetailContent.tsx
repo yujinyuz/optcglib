@@ -8,6 +8,7 @@ import { decodeHtmlEntities, escapeHtml, renderCardText, highlightSearchText, li
 import ImageLoader from './ImageLoader'
 import PriceLinks from './PriceLinks'
 import { prefersReducedMotion } from '../lib/spring'
+import { useBackClose } from '../lib/backClose'
 
 interface CardDetailContentProps {
   card: Card
@@ -116,12 +117,13 @@ export default function CardDetailContent({
     const ref = (e.target as HTMLElement).closest('.card-ref')
     if (!ref) return
     const name = ref.textContent!.slice(1, -1)
-    if (window.location.pathname !== '/') navigate('/') // URL filters only sync on '/'
+    if (window.location.pathname !== '/') navigate('/', { replace: variant === 'modal' }) // URL filters only sync on '/'; replace drops the modal's history entry
     const { setFilters, setSelectedCard } = useAppStore.getState()
     setSelectedCard(null)
     setFilters({ search: name, searchScopes: ['name'] })
   }
   const [zoomed, setZoomed] = useState<string | null>(null)
+  useBackClose(zoomed !== null, () => setZoomed(null))
 
   const pick = (url: string) => {
     setPicked({ cardId: card.id, url })
@@ -288,7 +290,7 @@ export default function CardDetailContent({
           </h1>
 
           {card.types.length > 0 && (
-            <div className="mt-0.5 text-sm text-center text-slate-500 dark:text-[#94a3b8] truncate">
+            <div className="mt-0.5 text-sm text-center text-slate-500 dark:text-[#94a3b8]">
               <span dangerouslySetInnerHTML={{ __html: highlightSearchText(escapeHtml(card.types.join(' / ')), search) }} />
             </div>
           )}

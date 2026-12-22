@@ -41,7 +41,7 @@ function OfflineIndicator({ updateAvailable }: { updateAvailable: boolean }) {
   if (!showOfflineToast || updateAvailable) return null
 
   return (
-    <div className="fixed bottom-4 left-4 z-50 flex items-center gap-2 bg-white dark:bg-[#1a1d2e] border border-slate-200 dark:border-[#2e303a] rounded-lg px-3 py-2 shadow-lg text-sm animate-[fadeInUp_0.3s_ease-out]">
+    <div className="fixed bottom-[calc(var(--tab-bar)+1rem)] left-4 z-50 flex items-center gap-2 bg-white dark:bg-[#1a1d2e] border border-slate-200 dark:border-[#2e303a] rounded-lg px-3 py-2 shadow-lg text-sm animate-[fadeInUp_0.3s_ease-out]">
       <svg className="w-4 h-4 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
         <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
       </svg>
@@ -76,7 +76,7 @@ function SlowConnectionIndicator() {
   if (!showSlowToast || !isSlowConnection) return null
 
   return (
-    <div className="fixed bottom-4 right-4 z-50 flex items-center gap-2 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700/30 rounded-lg px-3 py-2 shadow-lg text-sm animate-[fadeInUp_0.3s_ease-out]">
+    <div className="fixed bottom-[calc(var(--tab-bar)+1rem)] right-4 z-50 flex items-center gap-2 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700/30 rounded-lg px-3 py-2 shadow-lg text-sm animate-[fadeInUp_0.3s_ease-out]">
       <svg className="w-4 h-4 text-amber-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
         <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
       </svg>

@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { initDB, queryCards, querySets, queryBlocks } from './db';
 import type { QueryCardsFilters } from './db';
 import type { Card, CardFilters, SearchScope } from './types';
+import type { DeckEntry } from './lib/deck';
 import { DEFAULT_FILTERS } from './types';
 
 type Theme = 'light' | 'dark';
@@ -86,7 +87,13 @@ function writeUrlFilters(filters: CardFilters) {
   if (window.location.pathname !== '/') return;
   const params = filtersToParams(filters);
   const newUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}${window.location.hash}`;
-  window.history.replaceState(null, '', newUrl);
+  window.history.replaceState(window.history.state, '', newUrl);
+}
+
+/** Put the current filters in the URL, after arriving at '/' without them */
+export function syncFiltersUrl() {
+  const { filters, searchInput } = useAppStore.getState();
+  writeUrlFilters({ ...filters, search: searchInput });
 }
 
 /* ── Query params builder ───────────────────────────────────── */
@@ -124,6 +131,12 @@ function buildQueryParams(
 
 /* ── Store ────────────────────────────────────────────────────── */
 
+export interface DeckPageLink {
+  name: string | null;
+  entries: DeckEntry[];
+  change: (card: Card, delta: number) => void;
+}
+
 interface AppState {
   loading: boolean;
   error: string | null;
@@ -137,6 +150,8 @@ interface AppState {
   offset: number;
   hasMore: boolean;
   selectedCard: Card | null;
+  /** Set while the deck page is up: it owns the open deck, saved or not */
+  deckPage: DeckPageLink | null;
   theme: Theme;
   preferredLanguage: PreferredLanguage;
   loadExternalImages: boolean;
@@ -186,13 +201,15 @@ export const useAppStore = create<AppState>((set, get) => ({
   offset: 0,
   hasMore: false,
   selectedCard: null,
+  deckPage: null,
   theme: getInitialTheme(),
   preferredLanguage: getInitialLanguage(),
   // Card art follows the text language until set on its own
   imageLanguage: (['english', 'japanese'] as const).find((l) => l === localStorage.getItem('optcg-image-language')) ?? getInitialLanguage(),
   loadExternalImages: localStorage.getItem('optcg-external-images') !== 'false',
   preferAltArt: localStorage.getItem('optcg-prefer-alt-art') === 'true',
-  showCardText: localStorage.getItem('optcg-show-card-text') !== 'false',
+  // Phones start with art only: the text is on the card already and halves how many fit
+  showCardText: (localStorage.getItem('optcg-show-card-text') ?? String(!window.matchMedia('(max-width: 639px)').matches)) === 'true',
   isSlowConnection: false,
   slowConnectionOverride: false,
   showSlowToast: false,

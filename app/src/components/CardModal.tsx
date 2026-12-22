@@ -3,7 +3,16 @@ import { useAppStore } from '../store'
 import { prefersReducedMotion } from '../lib/spring'
 import { baseOf } from '../lib/deck'
 import { useCardData } from '../lib/useCardData'
+import { useBackClose } from '../lib/backClose'
 import CardDetailContent from './CardDetailContent'
+import DeckStepper from './DeckStepper'
+
+const barButton = 'w-12 h-12 shrink-0 flex items-center justify-center rounded-xl text-slate-700 dark:text-[#cbd5e1] active:bg-slate-200 dark:active:bg-[#25283a] disabled:opacity-30 transition-colors touch-manipulation'
+const BarIcon = ({ d }: { d: string }) => (
+  <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+    <path strokeLinecap="round" strokeLinejoin="round" d={d} />
+  </svg>
+)
 
 interface CardModalProps {
   cardId: string
@@ -81,6 +90,7 @@ export default function CardModal({ cardId, onClose }: CardModalProps) {
     setClosing(true)
     setTimeout(onClose, reducedMotion ? 100 : 200)
   }, [onClose, reducedMotion])
+  useBackClose(true, handleClose)
 
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
     if (e.key === 'Escape') handleClose()
@@ -117,19 +127,11 @@ export default function CardModal({ cardId, onClose }: CardModalProps) {
   } else {
     inner = (
       <>
-        {/* Swipe hint edges */}
-        {hasPrev && (
-          <div className="sm:hidden absolute left-0 top-1/4 bottom-1/4 w-1 bg-gradient-to-r from-slate-400/20 to-transparent rounded-r-full animate-[swipeHint_2s_ease-in-out_1s_3]" />
-        )}
-        {hasNext && (
-          <div className="sm:hidden absolute right-0 top-1/4 bottom-1/4 w-1 bg-gradient-to-l from-slate-400/20 to-transparent rounded-l-full animate-[swipeHint_2s_ease-in-out_1.5s_3]" />
-        )}
-
         {/* Prev arrow */}
         {hasPrev && (
           <button
             onClick={(e) => { e.stopPropagation(); goPrev() }}
-            className="absolute left-1 sm:left-4 top-1/2 -translate-y-1/2 z-20 p-[10px] sm:p-3 rounded-full bg-white/90 dark:bg-black/60 text-slate-600 dark:text-[#94a3b8] hover:text-slate-900 dark:hover:text-white shadow-lg hover:scale-105 transition-all touch-manipulation"
+            className="hidden sm:block absolute left-4 top-1/2 -translate-y-1/2 z-20 p-3 rounded-full bg-white/90 dark:bg-black/60 text-slate-600 dark:text-[#94a3b8] hover:text-slate-900 dark:hover:text-white shadow-lg hover:scale-105 transition-all touch-manipulation"
             style={{ transition: 'scale 150ms var(--ease-out-quart), box-shadow 150ms var(--ease-out-quart)' }}
             aria-label="Previous card"
           >
@@ -143,7 +145,7 @@ export default function CardModal({ cardId, onClose }: CardModalProps) {
         {hasNext && (
           <button
             onClick={(e) => { e.stopPropagation(); goNext() }}
-            className="absolute right-1 sm:right-4 top-1/2 -translate-y-1/2 z-20 p-[10px] sm:p-3 rounded-full bg-white/90 dark:bg-black/60 text-slate-600 dark:text-[#94a3b8] hover:text-slate-900 dark:hover:text-white shadow-lg hover:scale-105 transition-all touch-manipulation"
+            className="hidden sm:block absolute right-4 top-1/2 -translate-y-1/2 z-20 p-3 rounded-full bg-white/90 dark:bg-black/60 text-slate-600 dark:text-[#94a3b8] hover:text-slate-900 dark:hover:text-white shadow-lg hover:scale-105 transition-all touch-manipulation"
             style={{ transition: 'scale 150ms var(--ease-out-quart), box-shadow 150ms var(--ease-out-quart)' }}
             aria-label="Next card"
           >
@@ -154,20 +156,22 @@ export default function CardModal({ cardId, onClose }: CardModalProps) {
         )}
 
         <div
-          ref={contentRef}
-          className="relative w-full max-w-lg max-h-[90dvh] overflow-x-hidden overflow-y-auto rounded-2xl bg-white dark:bg-[#1a1d2e] shadow-2xl"
-          style={{
-            animation: closing
-              ? `modalContentOutSpring ${reducedMotion ? 100 : 200}ms var(--ease-out-quart) forwards`
-              : `modalContentInSpring ${reducedMotion ? 100 : 250}ms var(--ease-out-quart) forwards`,
-          }}
+          className={`relative w-full max-w-lg h-[calc(100dvh-1.5rem)] sm:h-auto sm:max-h-[90dvh] flex flex-col overflow-hidden rounded-t-2xl sm:rounded-2xl bg-white dark:bg-[#1a1d2e] shadow-2xl ${
+            closing
+              ? 'animate-[sheetOut_200ms_var(--ease-out-quart)_forwards] sm:animate-[modalContentOutSpring_200ms_var(--ease-out-quart)_forwards]'
+              : 'animate-[sheetIn_250ms_var(--ease-out-quart)] sm:animate-[modalContentInSpring_250ms_var(--ease-out-quart)]'
+          }`}
           onClick={(e) => e.stopPropagation()}
+        >
+        <div
+          ref={contentRef}
+          className="flex-1 min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain"
           {...swipeHandlers}
         >
           {/* Close button */}
           <button
             onClick={handleClose}
-            className="sticky top-3 mt-3 mr-3 ml-auto -mb-14 z-10 w-11 h-11 rounded-full bg-white/90 dark:bg-black/60 text-slate-500 dark:text-[#94a3b8] hover:text-slate-900 dark:hover:text-white shadow-md hover:shadow-lg hover:scale-105 transition-all flex items-center justify-center"
+            className="hidden sm:flex sticky top-3 mt-3 mr-3 ml-auto -mb-14 z-10 w-11 h-11 rounded-full bg-white/90 dark:bg-black/60 text-slate-500 dark:text-[#94a3b8] hover:text-slate-900 dark:hover:text-white shadow-md hover:shadow-lg hover:scale-105 transition-all items-center justify-center"
             style={{ transition: 'scale 150ms var(--ease-out-quart), box-shadow 150ms var(--ease-out-quart), color 150ms' }}
             aria-label="Close"
           >
@@ -176,7 +180,7 @@ export default function CardModal({ cardId, onClose }: CardModalProps) {
             </svg>
           </button>
 
-          <div ref={bodyRef} className="px-4 py-6">
+          <div ref={bodyRef} className="px-4 py-4 sm:py-6">
             <CardDetailContent
               card={card}
               bestImageUrl={bestImageUrl}
@@ -189,13 +193,22 @@ export default function CardModal({ cardId, onClose }: CardModalProps) {
             />
           </div>
         </div>
+
+        {/* Phones: every control within thumb reach, none of them over the art */}
+        <div className="sm:hidden shrink-0 flex items-center gap-1 px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] border-t border-slate-200 dark:border-[#2e303a]">
+          <button type="button" className={barButton} onClick={handleClose} aria-label="Close"><BarIcon d="M6 18L18 6M6 6l12 12" /></button>
+          <DeckStepper card={card} />
+          <button type="button" className={barButton} onClick={goPrev} disabled={!hasPrev} aria-label="Previous card"><BarIcon d="M15 19l-7-7 7-7" /></button>
+          <button type="button" className={barButton} onClick={goNext} disabled={!hasNext} aria-label="Next card"><BarIcon d="M9 5l7 7-7 7" /></button>
+        </div>
+        </div>
       </>
     )
   }
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 overflow-hidden"
+      className={`fixed inset-0 z-50 flex justify-center bg-black/50 sm:items-center sm:p-4 overflow-hidden ${card ? 'items-end' : 'items-center'}`}
       role="dialog"
       aria-modal="true"
       onClick={handleClose}

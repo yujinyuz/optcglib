@@ -1,13 +1,14 @@
-import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
-import { Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo } from 'react'
+import { Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import { searchHint } from '../lib/searchHint'
-import { useAppStore } from '../store'
+import { syncFiltersUrl, useAppStore } from '../store'
 import FilterBar from './FilterBar'
-import FilterFAB from './FilterFAB'
+import TabBar from './TabBar'
 import AboutModal from './AboutModal'
 import HelpModal from './HelpModal'
 
 import { prefersReducedMotion } from '../lib/spring'
+import { useBackClose } from '../lib/backClose'
 import {
   clearInstallPrompt,
   getInstallPrompt,
@@ -636,7 +637,7 @@ function InstallBanner({ deferredPrompt, onInstall }: {
 
   return (
     <div
-      className="fixed bottom-0 inset-x-0 z-[15] sm:hidden"
+      className="fixed bottom-[var(--tab-bar)] inset-x-0 z-[15] sm:hidden"
       style={{
         transform: closing ? 'translateY(100%)' : 'translateY(0)',
         transition: `transform ${reducedMotion ? 100 : 200}ms var(--ease-out-quart)`,
@@ -733,14 +734,33 @@ export default function Layout() {
   // ── Sidebar events ────────────────────────────────────────────
   useEffect(() => {
     const handleClose = () => { setSidebarClosing(true); setTimeout(() => { setSidebarOpen(false); setSidebarClosing(false) }, reducedMotion ? 100 : 200) }
-    const handleOpen = () => { setSidebarOpen(true); setSidebarClosing(false); setDragOffset(0) }
     window.addEventListener('optcg-close-sidebar', handleClose)
-    window.addEventListener('optcg-open-sidebar', handleOpen)
-    return () => {
-      window.removeEventListener('optcg-close-sidebar', handleClose)
-      window.removeEventListener('optcg-open-sidebar', handleOpen)
-    }
+    return () => window.removeEventListener('optcg-close-sidebar', handleClose)
   }, [reducedMotion])
+
+  useBackClose(sidebarOpen && !sidebarClosing, () => window.dispatchEvent(new CustomEvent('optcg-close-sidebar')))
+
+  // ── Page switches ─────────────────────────────────────────────
+  // The card list keeps its place while its filters stay the same; other pages start at the top
+  const gridPlace = useRef<{ y: number; filters: typeof filters } | null>(null)
+  const goTo = (path: string) => {
+    if (path === pathname) return window.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' })
+    if (pathname === '/') gridPlace.current = { y: window.scrollY, filters }
+    navigate(path)
+  }
+  const navigationType = useNavigationType()
+  useLayoutEffect(() => {
+    if (navigationType === 'POP') return // the browser restores these
+    const place = pathname === '/' ? gridPlace.current : null
+    window.scrollTo(0, place && place.filters === useAppStore.getState().filters ? place.y : 0)
+  }, [pathname, navigationType])
+
+  // Filters live in the store; going Back can bring up a URL with older ones
+  useEffect(() => {
+    syncFiltersUrl()
+    window.addEventListener('popstate', syncFiltersUrl)
+    return () => window.removeEventListener('popstate', syncFiltersUrl)
+  }, [pathname])
 
   // Prevent browser pull-to-refresh when filter panel is open on mobile
   useEffect(() => {
@@ -832,8 +852,8 @@ export default function Layout() {
               </button>}
               <button
                 type="button"
-                onClick={() => navigate('/deck')}
-                className={`flex ${navItem}`}
+                onClick={() => goTo('/deck')}
+                className={`hidden sm:flex ${navItem}`}
                 aria-current={pathname === '/deck' ? 'page' : undefined}
               >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -843,8 +863,8 @@ export default function Layout() {
               </button>
               <button
                 type="button"
-                onClick={() => navigate('/prices')}
-                className={`flex ${navItem}`}
+                onClick={() => goTo('/prices')}
+                className={`hidden sm:flex ${navItem}`}
                 aria-current={pathname === '/prices' ? 'page' : undefined}
               >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -939,14 +959,14 @@ export default function Layout() {
             <FilterBar docked={docked} />
           </div>
         </aside>
-          <main className="flex-1 min-w-0">
+          <main className="flex-1 min-w-0 pb-[var(--tab-bar)]">
             {!hideFilters && <ActiveFilterChips />}
             <Outlet />
           </main>
         </div>
 
-        {/* Mobile filter FAB — replaces navbar filter button on small screens */}
-        {!hideFilters && <FilterFAB sidebarOpen={sidebarOpen} />}
+        {/* Phones: pages and filters within thumb reach, in place of the navbar buttons */}
+        <TabBar pathname={pathname} goTo={goTo} onFilters={docked ? () => setSidebarOpen(true) : undefined} filterCount={activeFilterCount} />
       </div>
 
       {/* Android install banner — proactive prompt for mobile browsers */}

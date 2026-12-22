@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { prefersReducedMotion } from '../lib/spring'
+import { useBackClose } from '../lib/backClose'
 import { COLOR_HEX } from '../types'
 
 interface HelpModalProps {
@@ -15,6 +16,7 @@ export default function HelpModal({ isOpen, onClose }: HelpModalProps) {
     setClosing(true)
     setTimeout(onClose, reducedMotion ? 100 : 200)
   }, [onClose, reducedMotion])
+  useBackClose(isOpen, handleClose)
 
   // Keyboard: Escape to close
   useEffect(() => {
