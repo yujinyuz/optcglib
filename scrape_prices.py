@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
 """
-Scrape Yuyu-tei sell prices (JPY) per set and append them to a price history.
+Scrape Yuyu-tei sell prices (JPY) and append them to a price history.
 
 Usage:
     python3 scrape_prices.py [--sets op16 st21] [--db optcg.db] [--out app/public/prices.json]
 
-One request per set page, spaced out to stay polite. A price point is only
+Pages through the site's search (600 listings each), spaced out to stay polite. A price point is only
 appended when it differs from the last one recorded for that printing.
 """
 
 import argparse
+import gzip
 import calendar
 import json
 import re
@@ -17,6 +18,7 @@ import sqlite3
 import sys
 import time
 import unicodedata
+import urllib.parse
 import urllib.request
 from html import unescape
 from datetime import date
@@ -26,7 +28,7 @@ from seed import JAPANESE_RE
 
 ROOT = Path(__file__).parent
 DEFAULT_OUT = ROOT / "app" / "public" / "prices.json"
-SET_URL = "https://yuyu-tei.jp/sell/opc/s/{}"
+SEARCH_URL = "https://yuyu-tei.jp/sell/opc/s/search?"
 UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
 DELAY_SECONDS = 3
 
@@ -34,8 +36,6 @@ ALT_RE = re.compile(r'alt="([A-Z0-9]+-\d+)\s+(\S+)\s+([^"]*)"\s+class="card')
 PRICE_RE = re.compile(r'class="d-block text-end[^"]*">\s*([\d,]+)\s*円')
 VER_RE = re.compile(r'value="([^"]+)" class="cart_ver"')
 CID_RE = re.compile(r'value="(\d+)" class="cart_cid"')
-# Every set page's set dropdown; promo pages carry reprints/parallels (e.g. OP15-075 parallel on promo-op20)
-PROMO_RE = re.compile(r'value="(promo-[a-z0-9-]+)"')
 
 # Phrases in the bracketed part of listing names; combined labels are translated piece by piece
 PHRASES = {
@@ -77,13 +77,6 @@ ALIASES = {
     "ベンサム", "ギャルディーノ", "ダズ・ボーネス", "ミキータ", "ザラ", "ジェム", "マリアンヌ", "ドロフィー", "ベーブ", "ニョン婆", "茶ひげ", "クロコダイル",
 }
 MONTH_RE = re.compile(r"(?:(\d{4})年)?(1[0-2]|[1-9])月((?:特大)?号)?")
-
-
-def set_slugs(db_path: str) -> list[str]:
-    conn = sqlite3.connect(db_path)
-    rows = conn.execute("SELECT DISTINCT label FROM packs WHERE label GLOB '[A-Z]*-[0-9]*'").fetchall()
-    # Combined labels like OP14-EB04 have no set page of their own
-    return sorted({l.lower().replace("-", "") for (l,) in rows if re.fullmatch(r"[A-Z]+-\d+", l)})
 
 
 def parse_set_page(html: str) -> list[dict]:
@@ -157,48 +150,58 @@ def add_english_names(data: dict, db_path: str) -> None:
         print(f"  untranslated: {name}", file=sys.stderr)
 
 
-def fetch(slug: str) -> str:
-    url = SET_URL.format(slug)
-    print(f"[{slug}] GET {url}")
+def fetch(page: int, sets: list[str]) -> str:
+    query = [("search_word", ""), *(("vers[]", s) for s in sets), ("page", page)]
+    url = SEARCH_URL + urllib.parse.urlencode(query)
+    print(f"[page {page}] GET {url}")
     start = time.monotonic()
-    req = urllib.request.Request(url, headers={"User-Agent": UA})
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Encoding": "gzip"})
     with urllib.request.urlopen(req, timeout=30) as r:
         body = r.read()
-        print(f"[{slug}] HTTP {r.status}, {len(body) / 1024:.0f} KB in {time.monotonic() - start:.1f}s")
-        return body.decode("utf-8")
+        print(f"[page {page}] HTTP {r.status}, {len(body) / 1024:.0f} KB in {time.monotonic() - start:.1f}s")
+        if r.headers.get("Content-Encoding") == "gzip":
+            body = gzip.decompress(body)
+    html = body.decode("utf-8")
+    # A maintenance page has no cards either; don't mistake it for the end of the results
+    if 'name="vers[]"' not in html:
+        raise ValueError("not a search results page")
+    return html
+
+
+def scrape(sets: list[str]) -> tuple[list[dict], int, bool]:
+    """Read result pages until an empty one. Returns the listings, pages read, and whether it got to the end."""
+    scraped, page, retried = [], 1, False
+    while True:
+        try:
+            html = fetch(page, sets)
+        except Exception as e:
+            print(f"[page {page}] FAILED: {e}", file=sys.stderr)
+            if retried:
+                return scraped, page - 1, False
+            retried = True
+            time.sleep(DELAY_SECONDS)
+            continue
+        blocks = html.count('class="card-product')
+        if not blocks:
+            return scraped, page - 1, True
+        found = parse_set_page(html)
+        skipped = blocks - len(found)
+        print(f"[page {page}] parsed {len(found)} cards" + (f" (skipped {skipped} without a card number/price)" if skipped else ""))
+        scraped += found
+        page, retried = page + 1, False
+        time.sleep(DELAY_SECONDS)
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--sets", nargs="*", help="set slugs like op16 st21 (default: all packs in the DB)")
+    ap.add_argument("--sets", nargs="*", help="set slugs like op16 st21 (default: everything)")
     ap.add_argument("--db", default=str(ROOT / "optcg.db"))
     ap.add_argument("--out", default=str(DEFAULT_OUT))
     args = ap.parse_args()
     sys.stdout.reconfigure(line_buffering=True)  # stream progress when piped (CI, tail)
 
-    slugs = args.sets or set_slugs(args.db)
-    print(f"Scraping {len(slugs)} sets, {DELAY_SECONDS}s apart: {' '.join(slugs)}")
-    scraped, failed = [], []
-    discover = not args.sets
-    for i, slug in enumerate(slugs, 1):  # slugs may grow below; enumerate follows the list
-        if i > 1:
-            time.sleep(DELAY_SECONDS)
-        print(f"({i}/{len(slugs)})", end=" ")
-        try:
-            html = fetch(slug)
-            found = parse_set_page(html)
-        except Exception as e:
-            print(f"[{slug}] FAILED: {e}", file=sys.stderr)
-            failed.append(slug)
-            continue
-        if discover:
-            discover = False
-            promos = sorted(set(PROMO_RE.findall(html)) - set(slugs))
-            print(f"Adding {len(promos)} promo sets: {' '.join(promos)}")
-            slugs += promos
-        skipped = html.count('class="card-product') - len(found)
-        print(f"[{slug}] parsed {len(found)} cards" + (f" (skipped {skipped} without a card number/price)" if skipped else ""))
-        scraped += found
+    print(f"Scraping {' '.join(args.sets) if args.sets else 'all sets'}, {DELAY_SECONDS}s between pages")
+    scraped, pages, complete = scrape(args.sets or [])
 
     # Nothing parsed means the site or its markup changed: keep the old history untouched
     if not scraped:
@@ -219,12 +222,12 @@ def main():
 
     out.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
     print(
-        f"Wrote {out} ({out.stat().st_size / 1024:.0f} KB): {len(scraped)} prices from {len(slugs) - len(failed)}/{len(slugs)} sets, "
+        f"Wrote {out} ({out.stat().st_size / 1024:.0f} KB): {len(scraped)} prices from {pages} pages, "
         f"{len(new)} new, {len(changed)} changed, {len(scraped) - len(new) - len(changed)} unchanged"
     )
-    if failed:
-        # Prices from the sets that worked are already saved; fail so CI shows the stale ones
-        sys.exit(f"Failed sets (prices kept from last run): {' '.join(failed)}")
+    if not complete:
+        # Prices from the pages that worked are already saved; fail so CI shows the stale ones
+        sys.exit(f"Stopped at page {pages + 1}: later prices kept from last run")
 
 
 if __name__ == "__main__":

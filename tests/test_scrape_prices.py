@@ -3,6 +3,7 @@ import io
 import sqlite3
 import tempfile
 import unittest
+from unittest import mock
 
 import scrape_prices
 
@@ -42,6 +43,23 @@ class ScrapePricesTests(unittest.TestCase):
             err.getvalue().splitlines(),
             ["  skip - - ドン!!カード: missing card number", "  skip OP16-002 SR ルフィ: missing price"],
         )
+
+    def scrape(self, *pages: object) -> tuple[list[str], int, bool, int]:
+        quiet = contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO())
+        with mock.patch.object(scrape_prices, "fetch", side_effect=pages) as fetch, mock.patch("time.sleep"), quiet[0], quiet[1]:
+            cards, read, complete = scrape_prices.scrape([])
+        return [c["cid"] for c in cards], read, complete, fetch.call_count
+
+    def test_scrape_reads_until_an_empty_page(self) -> None:
+        page2 = PAGE.replace("op16", "op17")
+        cids = ["op16/10001", "op16/10002", "op17/10001", "op17/10002"]
+        self.assertEqual(self.scrape(PAGE, page2, "<html>"), (cids, 2, True, 3))
+
+    def test_scrape_retries_once_then_keeps_earlier_pages(self) -> None:
+        err = OSError("timeout")
+        cids = ["op16/10001", "op16/10002"]
+        self.assertEqual(self.scrape(err, PAGE, err, "<html>"), (cids, 1, True, 4))
+        self.assertEqual(self.scrape(PAGE, err, err), (cids, 1, False, 3))
 
     def test_merge_appends_only_on_change(self) -> None:
         cards = scrape_prices.parse_set_page(PAGE)
