@@ -2,6 +2,7 @@ import { useRef, useCallback, useState, useEffect } from 'react'
 import { useAppStore } from '../store'
 import CardCard from './CardCard'
 import SkeletonCard from './SkeletonCard'
+import { QuickFilters } from './FilterBar'
 import { prefersReducedMotion } from '../lib/spring'
 import { getNextArt } from '../lib/art'
 import type { Card } from '../types'
@@ -76,16 +77,17 @@ function CardTile({ card, index }: {
       <CardCard
         card={shown}
         onOpen={handleClick}
+        gridTile
       />
       {card.has_parallel && (
         <button
           type="button"
           onClick={switchArt}
-          className="absolute top-3 right-1.5 z-20 w-8 h-8 rounded-full bg-slate-900/75 text-white text-sm font-bold shadow hover:bg-slate-900 active:scale-95"
+          className="absolute bottom-0 right-0 z-20 w-11 h-11 rounded-xl group/swap flex items-center justify-center active:scale-95"
           aria-label={`Switch art for ${card.name}`}
           title="Switch art"
         >
-          ⇄
+          <span aria-hidden="true" className="flex h-7 w-7 items-center justify-center rounded-md bg-slate-100 dark:bg-[#2e303a] text-sm font-bold text-slate-700 dark:text-[#cbd5e1] group-hover/swap:bg-slate-200 dark:group-hover/swap:bg-[#3a3d4a] transition-colors">⇄</span>
         </button>
       )}
     </div>
@@ -100,6 +102,7 @@ export default function CardGrid() {
   const searchLoading = useAppStore((state) => state.searchLoading)
   const lastSearchWasAppend = useAppStore((state) => state.lastSearchWasAppend)
   const loadMore = useAppStore((state) => state.loadMore)
+  const filters = useAppStore((state) => state.filters)
   const preferredLanguage = useAppStore((state) => state.preferredLanguage)
   const imageLanguage = useAppStore((state) => state.imageLanguage)
   const [resultKey, setResultKey] = useState('0')
@@ -118,8 +121,17 @@ export default function CardGrid() {
     }
     wasSearchingRef.current = searching
   }, [searching, reducedMotion, lastSearchWasAppend])
+
+  // The search bar is pinned, so a new search can start deep in the old results
+  const lastFiltersRef = useRef(filters)
+  useEffect(() => {
+    if (lastFiltersRef.current === filters) return
+    lastFiltersRef.current = filters
+    window.scrollTo(0, 0)
+  }, [filters])
+
   const renderCardGrid = (sectionCards: typeof cards) => (
-    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
+    <div className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-3">
       {sectionCards.map((card, i) => (
         <CardTile
           // Language in the key resets a tile's picked/alt art, which carries its own text and image
@@ -135,7 +147,8 @@ export default function CardGrid() {
   )
 
   return (
-    <div className="px-4 sm:px-6 py-6">
+    <div className="px-4 sm:px-6 py-4">
+      <QuickFilters />
 
       <div className="flex items-center justify-between mb-3">
         <span className={`text-sm text-slate-600 dark:text-[#94a3b8] transition-all ${countPulse && !reducedMotion ? 'scale-110' : 'scale-100'}`} style={{ transition: 'transform 150ms var(--ease-out-quart)' }}>
@@ -143,9 +156,8 @@ export default function CardGrid() {
             'Searching...'
           ) : (
             <>
-              <span className="text-slate-900 dark:text-white font-medium">{cards.length}</span>
-              {' '}of{' '}
-              <span className="text-slate-900 dark:text-white font-medium">{totalCards}</span> cards
+              <span className="text-slate-900 dark:text-white font-medium tabular-nums">{totalCards.toLocaleString()}</span>
+              {totalCards === 1 ? ' card' : ' cards'}
             </>
           )}
           </span>

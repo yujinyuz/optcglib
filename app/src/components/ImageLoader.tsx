@@ -6,9 +6,10 @@ interface ImageLoaderProps {
   alt: string
   className?: string
   onClick?: () => void
+  onError?: () => void
 }
 
-export default function ImageLoader({ src, alt, className = '', onClick }: ImageLoaderProps) {
+export default function ImageLoader({ src, alt, className = '', onClick, onError }: ImageLoaderProps) {
   const [loaded, setLoaded] = useState(false)
   const [error, setError] = useState(false)
 
@@ -40,7 +41,7 @@ export default function ImageLoader({ src, alt, className = '', onClick }: Image
           style={{ transition: 'opacity 200ms var(--ease-out-quart)' }}
           loading="lazy"
           onLoad={() => setLoaded(true)}
-          onError={() => { setError(true); dropFailedImages([src]).catch(() => {}) }}
+          onError={() => { setError(true); dropFailedImages([src]).catch(() => {}); onError?.() }}
           onClick={onClick}
         />
       )}

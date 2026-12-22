@@ -119,7 +119,7 @@ export default function HelpModal({ isOpen, onClose }: HelpModalProps) {
                 <div className="flex items-start gap-2">
                   <span className="shrink-0 w-5 h-5 rounded-full bg-[#3b82f6] text-white text-[10px] font-bold flex items-center justify-center mt-0.5">3</span>
                   <div>
-                    <strong className="text-slate-900 dark:text-white">Filter</strong> — Tap the funnel icon to open the filter panel. Narrow down by color, category, rarity, attribute, cost, power, counter, set, or block.
+                    <strong className="text-slate-900 dark:text-white">Filter</strong> — Tap a color or category above the cards, or open Filters for the rest (on wide screens the panel is always open). Narrow down by color, category, rarity, attribute, cost, power, counter, set, or block.
                   </div>
                 </div>
                 <div className="flex items-start gap-2">
@@ -131,7 +131,7 @@ export default function HelpModal({ isOpen, onClose }: HelpModalProps) {
                 <div className="flex items-start gap-2">
                   <span className="shrink-0 w-5 h-5 rounded-full bg-[#3b82f6] text-white text-[10px] font-bold flex items-center justify-center mt-0.5">5</span>
                   <div>
-                    <strong className="text-slate-900 dark:text-white">Clear filters</strong> — Active filters show as chips below the navbar. Tap any chip to remove it, or tap "Clear all" to reset everything.
+                    <strong className="text-slate-900 dark:text-white">Clear filters</strong> — Tap a selected color or category again to turn it off. Other filters show as chips below the search bar: tap one to remove it, or tap "Clear all" to reset everything.
                   </div>
                 </div>
               </div>

@@ -141,6 +141,7 @@ interface AppState {
   preferredLanguage: PreferredLanguage;
   loadExternalImages: boolean;
   preferAltArt: boolean;
+  showCardText: boolean;
   isSlowConnection: boolean;
   slowConnectionOverride: boolean;
   showSlowToast: boolean;
@@ -164,6 +165,7 @@ interface AppState {
   setImageLanguage: (lang: PreferredLanguage) => void;
   setLoadExternalImages: (enabled: boolean) => void;
   setPreferAltArt: (enabled: boolean) => void;
+  setShowCardText: (enabled: boolean) => void;
   setSlowConnection: (slow: boolean) => void;
   setSlowConnectionOverride: (override: boolean) => void;
   dismissSlowToast: () => void;
@@ -191,6 +193,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   imageLanguage: (['english', 'japanese'] as const).find((l) => l === localStorage.getItem('optcg-image-language')) ?? getInitialLanguage(),
   loadExternalImages: localStorage.getItem('optcg-external-images') !== 'false',
   preferAltArt: localStorage.getItem('optcg-prefer-alt-art') === 'true',
+  showCardText: localStorage.getItem('optcg-show-card-text') !== 'false',
   isSlowConnection: false,
   slowConnectionOverride: false,
   showSlowToast: false,
@@ -311,6 +314,11 @@ export const useAppStore = create<AppState>((set, get) => ({
   setPreferAltArt: (enabled) => {
     localStorage.setItem('optcg-prefer-alt-art', String(enabled));
     set({ preferAltArt: enabled });
+  },
+
+  setShowCardText: (enabled) => {
+    localStorage.setItem('optcg-show-card-text', String(enabled));
+    set({ showCardText: enabled });
   },
 
   setSlowConnection: (slow) => {
