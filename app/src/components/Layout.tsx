@@ -191,7 +191,10 @@ function TopSearchBar() {
   const searchLoading = useAppStore((state) => state.searchLoading)
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
+  const [active, setActive] = useState(-1) // highlighted recent search, -1 = none
+
   const handleChange = useCallback((value: string) => {
+    setActive(-1)
     setSearchInput(value)
     if (debounceRef.current) clearTimeout(debounceRef.current)
     debounceRef.current = setTimeout(() => {
@@ -216,6 +219,23 @@ function TopSearchBar() {
   const q = searchInput.trim().toLowerCase()
   const suggestions = focused ? recent.filter((t) => t.toLowerCase().includes(q) && t.toLowerCase() !== q) : []
 
+  const pick = (term: string) => {
+    setSearchInput(term)
+    setSearchFilter(term)
+    ;(document.activeElement as HTMLElement | null)?.blur()
+  }
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      if (suggestions[active]) pick(suggestions[active])
+      else e.currentTarget.blur() // hides the phone keyboard
+    } else if (suggestions.length && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+      e.preventDefault() // keeps the text cursor in place
+      const last = suggestions.length - 1
+      if (e.key === 'ArrowDown') setActive(active >= last ? -1 : active + 1)
+      else setActive(active < 0 ? last : active - 1)
+    }
+  }
+
   return (
     <div className="relative order-last basis-full sm:order-none sm:basis-0 sm:flex-1 min-w-0 max-w-2xl">
       <SearchField
@@ -223,28 +243,38 @@ function TopSearchBar() {
         placeholder={searchHint}
         value={searchInput}
         onChange={(e) => handleChange(e.target.value)}
-        onFocus={() => setFocused(true)}
+        onKeyDown={handleKeyDown}
+        role="combobox"
+        aria-autocomplete="list"
+        aria-expanded={suggestions.length > 0}
+        aria-controls="recent-searches"
+        aria-activedescendant={suggestions[active] ? `recent-search-${active}` : undefined}
+        onFocus={() => { setActive(-1); setFocused(true) }}
         onBlur={() => { setFocused(false); saveRecent(useAppStore.getState().searchInput) }}
         busy={searchLoading}
         onClear={searchInput ? () => handleChange('') : undefined}
       />
       {suggestions.length > 0 && (
         <ul
+          id="recent-searches"
+          role="listbox"
           aria-label="Recent searches"
           className={`absolute left-0 right-0 top-full z-50 mt-1 py-1 max-h-[50vh] overflow-y-auto ${popover}`}
         >
-          {suggestions.map((term) => (
-            <li key={term}>
+          {suggestions.map((term, i) => (
+            <li key={term} role="presentation">
               <button
                 type="button"
+                id={`recent-search-${i}`}
+                role="option"
+                aria-selected={i === active}
+                ref={i === active ? (el) => el?.scrollIntoView({ block: 'nearest' }) : undefined}
                 // mousedown + preventDefault keeps focus on the input until the pick is applied
                 onMouseDown={(e) => {
                   e.preventDefault()
-                  setSearchInput(term)
-                  setSearchFilter(term)
-                  ;(document.activeElement as HTMLElement | null)?.blur()
+                  pick(term)
                 }}
-                className={menuItem}
+                className={`${menuItem} ${i === active ? 'bg-slate-100 dark:bg-[#25283a]' : ''}`}
               >
                 <Icon name="history" className={muted} />
                 <span className="truncate">{term}</span>
