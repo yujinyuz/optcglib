@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { changeCount, deckWarnings, exportDeckList, fitGrid, formatDeckList, groupDeck, parseDeckList, openDeck, swapArts } from '../src/lib/deck.ts';
+import { changeCount, changeSavedDeck, countCopies, loadDecks, deckWarnings, exportDeckList, fitGrid, formatDeckList, groupDeck, parseDeckList, openDeck, swapArts } from '../src/lib/deck.ts';
 
 test('parseDeckList reads NxID lines, merges repeats, reports bad lines', () => {
   const { entries, invalid } = parseDeckList('1xOP14-001\r\n4xop16-002\n\n 2 x OP16-002 \n0xOP01-001\nhello\n4xST10-005_p1');
@@ -93,4 +93,13 @@ test('deckWarnings checks leader, size, copies across arts and colors', () => {
   assert.deepEqual(warn('1xL-1\n1xC-2'), ["Not in the leader's colors: Kaido"]);
   assert.deepEqual(warn('1xL-1\n25xC-3\n25xC-4'), []); // cards that lift the copy limit, in either language
   assert.deepEqual(warn('1xL-1\n51xC-3'), ['1 over the 50-card limit']);
+});
+
+test('adding from the card view edits the active saved deck only, whatever the art', () => {
+  const store = new Map([['optcg-decks', JSON.stringify([['A', '4xOP01-001'], ['B', '2xOP16-002_P1']])], ['optcg-deck-active', 'B']]);
+  Object.assign(globalThis, { localStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v) } });
+  const { name, entries } = changeSavedDeck('OP16-002', 1);
+  assert.deepEqual([name, countCopies(entries, 'op16-002_p1')], ['B', 3]);
+  changeSavedDeck('OP14-001_p1', 1);
+  assert.deepEqual([...loadDecks()], [['A', '4xOP01-001'], ['B', '3xOP16-002_P1\n1xOP14-001_P1']]);
 });

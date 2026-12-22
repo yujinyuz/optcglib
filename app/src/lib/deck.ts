@@ -115,3 +115,37 @@ export function deckWarnings(entries: DeckEntry[], cards: RuleCards): string[] {
   if (leaders.length && offColor.size) warnings.push(`Not in the leader's colors: ${[...offColor].join(', ')}`)
   return warnings
 }
+
+/** Copies of a card in the deck, whatever the art. */
+export function countCopies(entries: DeckEntry[], id: string): number {
+  const base = baseOf(id.toUpperCase())
+  return entries.filter((e) => baseOf(e.id) === base).reduce((sum, e) => sum + e.count, 0)
+}
+
+const LEGACY_KEY = 'optcg-deck' // the single deck saved before decks had names
+const DECKS_KEY = 'optcg-decks'
+export const ACTIVE_KEY = 'optcg-deck-active'
+export const DEFAULT_NAME = 'My deck'
+
+export const loadDecks = (): Map<string, string> => {
+  try {
+    const decks = new Map<string, string>(JSON.parse(localStorage.getItem(DECKS_KEY) ?? '[]'))
+    if (decks.size) return decks
+  } catch { /* unreadable: start over from the old deck */ }
+  return new Map([[DEFAULT_NAME, localStorage.getItem(LEGACY_KEY) ?? '']])
+}
+export const storeDecks = (decks: Map<string, string>) => localStorage.setItem(DECKS_KEY, JSON.stringify([...decks]))
+
+/** The saved deck the deck page would open. */
+export function savedDeck(): { name: string; entries: DeckEntry[] } {
+  const { name, text } = openDeck(loadDecks(), localStorage.getItem(ACTIVE_KEY), null)
+  return { name: name!, entries: parseDeckList(text).entries }
+}
+
+/** Add `delta` copies to that deck. Re-reads it first: another tab may have changed it. */
+export function changeSavedDeck(id: string, delta: number): { name: string; entries: DeckEntry[] } {
+  const { name, entries } = savedDeck()
+  const next = changeCount(entries, id.toUpperCase(), delta)
+  storeDecks(loadDecks().set(name, formatDeckList(next)))
+  return { name, entries: next }
+}

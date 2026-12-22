@@ -1,31 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useLocation, useSearchParams } from 'react-router-dom'
 import { getCardById, getCardVariants, queryCards } from '../db'
 import { getNextArt } from '../lib/art'
 import { useAppStore } from '../store'
 import { artFor, latestPrice, priciest, printingFor, usePrices, yen, type ArtVariant } from '../lib/prices'
 import { useCurrency } from '../lib/useCurrency'
-import { baseOf, changeCount, deckWarnings, exportDeckList, fitGrid, formatDeckList, groupDeck, openDeck, parseDeckList, swapArts, type DeckEntry } from '../lib/deck'
+import { useBackClose } from '../lib/backClose'
+import { ACTIVE_KEY, DEFAULT_NAME, baseOf, changeCount, countCopies, deckWarnings, exportDeckList, fitGrid, formatDeckList, groupDeck, loadDecks, openDeck, parseDeckList, storeDecks, swapArts, type DeckEntry } from '../lib/deck'
 import { COLOR_HEX, type Card } from '../types'
 import { getExternalImageUrl } from '../utils'
 import CardCard from './CardCard'
 import CurrencyPicker from './CurrencyPicker'
 
-const LEGACY_KEY = 'optcg-deck' // the single deck saved before decks had names
-const DECKS_KEY = 'optcg-decks'
-const ACTIVE_KEY = 'optcg-deck-active'
-const DEFAULT_NAME = 'My deck'
 const VIEW_KEY = 'optcg-deck-view'
 const PRICES_KEY = 'optcg-deck-prices'
-
-const loadDecks = (): Map<string, string> => {
-  try {
-    const decks = new Map<string, string>(JSON.parse(localStorage.getItem(DECKS_KEY) ?? '[]'))
-    if (decks.size) return decks
-  } catch { /* unreadable: start over from the old deck */ }
-  return new Map([[DEFAULT_NAME, localStorage.getItem(LEGACY_KEY) ?? '']])
-}
-const storeDecks = (decks: Map<string, string>) => localStorage.setItem(DECKS_KEY, JSON.stringify([...decks]))
 
 const buttonBase = 'inline-flex items-center justify-center gap-1.5 px-3 py-1.5 min-h-11 sm:min-h-9 text-sm font-medium whitespace-nowrap rounded-lg border active:scale-95 transition-all disabled:opacity-40 disabled:pointer-events-none'
 const button = `${buttonBase} border-slate-200 dark:border-[#2e303a] bg-white dark:bg-[#1a1d2e] hover:bg-slate-100 dark:hover:bg-[#25283a]`
@@ -69,7 +57,12 @@ const field = 'min-h-11 sm:min-h-9 text-base sm:text-sm rounded-lg px-2 py-1.5 b
 /** Deck builder: search to add cards, -/+ to adjust, share via URL (?list=...) or import from clipboard. */
 export default function DeckPage() {
   const [params, setParams] = useSearchParams()
-  const [opened] = useState(() => openDeck(loadDecks(), localStorage.getItem(ACTIVE_KEY), params.get('list')))
+  // A list this page put in the URL itself names its deck, which may have changed since: open the deck, not the old list
+  const { state } = useLocation()
+  const [opened] = useState(() => {
+    const decks = loadDecks()
+    return decks.has(state?.deck) ? openDeck(decks, state.deck, null) : openDeck(decks, localStorage.getItem(ACTIVE_KEY), params.get('list'))
+  })
   const [entries, setEntries] = useState<DeckEntry[]>(() => parseDeckList(opened.text).entries)
   const [active, setActive] = useState(opened.name) // null: a shared deck that isn't saved here
   const [names, setNames] = useState(() => [...loadDecks().keys()])
@@ -121,7 +114,7 @@ export default function DeckPage() {
 
   // Keep the URL shareable and autosave the open deck on this device
   useEffect(() => {
-    setParams(text ? { list: text } : {}, { replace: true })
+    setParams(text ? { list: text } : {}, { replace: true, state: active === null ? null : { deck: active } })
     if (active === null) return
     storeDecks(loadDecks().set(active, text)) // re-read: another tab may have saved other decks
     localStorage.setItem(ACTIVE_KEY, active)
@@ -178,6 +171,7 @@ export default function DeckPage() {
   }, [resultsOpen, menuOpen])
 
   const [shot, setShot] = useState(false)
+  useBackClose(shot, () => setShot(false))
   const [viewport, setViewport] = useState({ w: window.innerWidth, h: window.innerHeight })
   useEffect(() => {
     if (!shot) return
@@ -213,6 +207,12 @@ export default function DeckPage() {
     if ('name' in card) setCards((prev) => ({ ...prev, [id]: card as Card }))
     setEntries((prev) => changeCount(prev, id, delta))
   }
+
+  // The card view adds to whatever deck is on screen
+  useEffect(() => {
+    useAppStore.setState({ deckPage: { name: active, entries, change } })
+    return () => useAppStore.setState({ deckPage: null })
+  }, [active, entries])
 
   const switchArt = async (entry: DeckEntry) => {
     const next = await getNextArt(cards[entry.id]!, preferredLanguage, imageLanguage)
@@ -425,10 +425,8 @@ export default function DeckPage() {
     )
   }
 
-  const countOf = (id: string) => entries.filter((e) => baseOf(e.id) === baseOf(id.toUpperCase())).reduce((sum, e) => sum + e.count, 0)
-
   const searchResult = (card: Card) => {
-    const count = countOf(card.id)
+    const count = countCopies(entries, card.id)
     const printing = showPrices ? printingFor(prices, card.id) : undefined
     const facts = [card.category, card.cost !== null && `${card.category === 'Leader' ? 'Life' : 'Cost'} ${card.cost}`, card.power !== null && `${card.power} power`]
     return (
@@ -607,7 +605,7 @@ export default function DeckPage() {
       )}
 
       {/* Fixed, so feedback shows wherever the page is scrolled */}
-      <div role="status" className="fixed inset-x-0 bottom-6 z-40 flex justify-center px-4 pointer-events-none">
+      <div role="status" className="fixed inset-x-0 bottom-[calc(var(--tab-bar)+1.5rem)] z-40 flex justify-center px-4 pointer-events-none">
         {message && <span key={message.text} className="animate-[fadeInUp_200ms_var(--ease-out-quart)] flex items-center gap-3 pointer-events-auto px-4 py-2 rounded-lg shadow-lg text-sm font-medium bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900">
           {message.text}
           {message.undo?.after === entries && (
