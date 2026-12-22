@@ -39,7 +39,7 @@ export function formatMoney(amount: number, currency: Currency) {
 }
 
 // Promo-page parallels keep the plain rarity (UC) and only say パラレル in the name
-export const isParallel = (e: PriceEntry) => e.rarity.startsWith('P-') || e.name.includes('パラレル')
+const isParallel = (e: PriceEntry) => e.rarity.startsWith('P-') || e.name.includes('パラレル')
 
 /** The parts of a getCardVariants() row needed to match an art to a listing. */
 export interface ArtVariant { card: { id: string; rarity: string }; packs: { title: string }[] }
@@ -54,6 +54,10 @@ const isAlt = (id: string) => /_P/i.test(id) // _R ids are reprints of the regul
 /** Listing prefixes for the art's packs: "... [EB-01]" -> eb01. Empty for promos. */
 const setsOf = (v: ArtVariant) =>
   v.packs.flatMap((p) => [...p.title.matchAll(/(OP|EB|ST|PRB)-?(\d\d)/g)].map((m) => (m[1] + m[2]).toLowerCase()))
+const inSetsOf = (v: ArtVariant, e: PriceEntry) => {
+  const sets = setsOf(v)
+  return sets.length ? sets.includes(e.cid.split('/')[0]) : e.cid.startsWith('promo-')
+}
 
 /**
  * Yuyu-tei listing for a card art: the picked one (`cid`), else a best guess, since nothing links
@@ -77,7 +81,7 @@ export function printingFor(data: PriceData | null, id: string, variants: ArtVar
   const sameSP = all.filter((e) => (e.rarity === 'SP') === isSP)
   const pool = sameSP.length ? sameSP : all
   const sets = setsOf(art)
-  const inSet = sameKind(pool.filter((e) => (sets.length ? sets.includes(e.cid.split('/')[0]) : e.cid.startsWith('promo-'))))
+  const inSet = sameKind(pool.filter((e) => inSetsOf(art, e)))
   if (!sets.length || !inSet.length) return cheapest(inSet.length ? inSet : sameKind(pool))
 
   const siblings = variants
@@ -86,6 +90,18 @@ export function printingFor(data: PriceData | null, id: string, variants: ArtVar
     .sort(byNumber)
   inSet.sort((a, b) => byNumber(a.cid, b.cid))
   return inSet[Math.min(siblings.indexOf(artId), inSet.length - 1)]
+}
+
+/** Reverse of printingFor: the art id that best fits a listing. Same set and SP rarity first, then the art whose guess is this listing. */
+export function artFor(data: PriceData | null, entry: PriceEntry, variants: ArtVariant[]): string | undefined {
+  const score = (v: ArtVariant) => {
+    const sameSP = (v.card.rarity === 'Special') === (entry.rarity === 'SP')
+    return (sameSP && inSetsOf(v, entry) ? 8 : 0)
+      + (printingFor(data, v.card.id, variants)?.cid === entry.cid ? 4 : 0)
+      + (sameSP ? 2 : 0)
+      + (isAlt(v.card.id) === isParallel(entry) ? 1 : 0)
+  }
+  return variants.map((v) => ({ id: v.card.id, score: score(v) })).sort((a, b) => b.score - a.score || byNumber(a.id, b.id))[0]?.id
 }
 
 /** Percent change, 0 when there is no earlier price. */

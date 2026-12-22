@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { getCardById } from '../db'
-import { isParallel, pct, priceChanges, usePrices, yen, type PriceChange } from '../lib/prices'
+import { getCardById, getCardVariants } from '../db'
+import { artFor, pct, priceChanges, usePrices, yen, type PriceChange } from '../lib/prices'
 import { useAppStore } from '../store'
 import type { Card } from '../types'
 import { getExternalImageUrl } from '../utils'
@@ -25,14 +25,15 @@ export default function PricesPage() {
   const [cards, setCards] = useState<Record<string, Card | null>>({})
   useEffect(() => {
     let cancelled = false
-    // shortcut: parallels all use the _p1 art, can't tell _p1 from _p2; map by Yuyu-tei name if that matters
-    const load = async ({ baseId, entry }: PriceChange) =>
-      (isParallel(entry) && await getCardById(`${baseId}_p1`, undefined, imageLanguage)) || getCardById(baseId, undefined, imageLanguage)
+    const load = async ({ baseId, entry }: PriceChange) => {
+      const { variants } = await getCardVariants(baseId)
+      return getCardById(artFor(data, entry, variants) ?? baseId, undefined, imageLanguage)
+    }
     Promise.all((byDate.get(date) ?? []).map(async (c) => [c.entry.cid, await load(c)] as const))
       .then((pairs) => { if (!cancelled) setCards(Object.fromEntries(pairs)) })
       .catch(() => {}) // the names still show
     return () => { cancelled = true }
-  }, [byDate, date, imageLanguage])
+  }, [data, byDate, date, imageLanguage])
 
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 space-y-4">

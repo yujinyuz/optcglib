@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { convert, formatMoney, latestPrice, parseRate, priceChanges, printingFor, type PriceData } from '../src/lib/prices.ts'
+import { artFor, convert, formatMoney, latestPrice, parseRate, priceChanges, printingFor, type PriceData } from '../src/lib/prices.ts'
 
 const entry = (rarity: string, price: number) => ({ cid: `${rarity}${price}`, rarity, name: '', h: [['2026-01-01', 1], ['2026-02-01', price]] as [string, number][] })
 const data = { updated: '2026-02-01', cards: { 'OP01-120': [entry('SEC', 320), entry('SEC', 220), entry('P-SEC', 3980), entry('P-SEC', 500)], 'ST01-001': [entry('L', 50)] } }
@@ -56,6 +56,15 @@ test('guesses the listing from the art\'s set, order and rarity; a pick wins', (
   assert.equal(guess('_R1'), 'prb02/10050')
   assert.equal(guess('_P1', 'eb01/10010'), 'eb01/10010')
   assert.equal(guess('_P1', 'gone/1'), 'eb01/10009')
+
+  const artOf = (cid: string) => artFor(d, d.cards['EB01-006'].find((e) => e.cid === cid)!, variants)
+  assert.equal(artOf('eb01/10008'), 'EB01-006')
+  assert.equal(artOf('eb01/10009'), 'EB01-006_p1')
+  assert.equal(artOf('eb01/10010'), 'EB01-006_p2')
+  assert.equal(artOf('promo-eb10/10006'), 'EB01-006_p3') // not _p6, which only falls back to it
+  assert.equal(artOf('prb02/10176'), 'EB01-006_p4') // SP
+  assert.equal(artOf('st18/10006'), 'EB01-006_p5')
+  assert.equal(artOf('prb02/10050'), 'EB01-006_r1')
 })
 
 test('priceChanges groups by date, newest first, biggest yen move first', () => {
