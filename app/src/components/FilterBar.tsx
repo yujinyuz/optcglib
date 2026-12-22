@@ -32,7 +32,7 @@ function FilterSection({
         className="flex w-full items-center justify-between gap-3 py-4 text-left"
       >
         <span className="flex min-w-0 items-center gap-2">
-          <span className="text-[10px] font-semibold text-slate-400 dark:text-[#64748b] uppercase tracking-wider">{label}</span>
+          <span className="text-sm font-semibold text-slate-700 dark:text-[#cbd5e1]">{label}</span>
           {count ? (
             <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 dark:bg-[#25283a] dark:text-[#94a3b8]">
               {count}
@@ -72,10 +72,10 @@ function TogglePill({
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`shrink-0 px-3 py-2.5 rounded-md text-base sm:text-[11px] font-medium transition-all border active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3b82f6]/50 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-[#1a1d2e] ${
+      className={`shrink-0 px-3 py-2.5 rounded-md text-sm sm:text-xs font-medium transition-all border active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3b82f6]/50 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-[#1a1d2e] ${
         active
           ? 'bg-[#3b82f6]/10 dark:bg-[#3b82f6]/20 text-[#3b82f6] dark:text-[#60a5fa] border-[#3b82f6]/30 dark:border-[#3b82f6]/40'
-          : 'text-slate-500 dark:text-[#64748b] border-slate-200 dark:border-[#2e303a] hover:border-slate-300 dark:hover:border-[#3e4050] hover:text-slate-700 dark:hover:text-[#94a3b8]'
+          : 'text-slate-600 dark:text-[#94a3b8] border-slate-200 dark:border-[#2e303a] hover:border-slate-300 dark:hover:border-[#3e4050] hover:text-slate-900 dark:hover:text-white'
       } ${className}`}
       style={style}
     >
@@ -188,7 +188,62 @@ function DualRangeSlider({
   )
 }
 
-export default function FilterBar() {
+function toggle(key: 'colors' | 'categories' | 'rarities' | 'attributes' | 'sets', value: string) {
+  const { filters, setFilters } = useAppStore.getState()
+  const current = filters[key]
+  setFilters({ [key]: current.includes(value) ? current.filter((v) => v !== value) : [...current, value] })
+}
+
+/** Active pills keep neutral text: Yellow on white and Black on navy are unreadable as text colors */
+function tintedPill(active: boolean, hex: string) {
+  return active
+    ? { style: { backgroundColor: hex + '30', borderColor: hex }, className: 'text-slate-900! dark:text-white!' }
+    : {}
+}
+
+function ColorPills() {
+  const active = useAppStore((state) => state.filters.colors)
+  return ALL_COLORS.map((color) => (
+    <TogglePill
+      key={color}
+      active={active.includes(color)}
+      onClick={() => toggle('colors', color)}
+      {...tintedPill(active.includes(color), COLOR_HEX[color])}
+    >
+      <span className="inline-flex items-center gap-1.5">
+        <span className="w-2.5 h-2.5 rounded-full dark:ring-1 dark:ring-white/30" style={{ backgroundColor: COLOR_HEX[color] }} />
+        {color}
+      </span>
+    </TogglePill>
+  ))
+}
+
+function CategoryPills() {
+  const active = useAppStore((state) => state.filters.categories)
+  return ALL_CATEGORIES.map((cat) => (
+    <TogglePill
+      key={cat}
+      active={active.includes(cat)}
+      onClick={() => toggle('categories', cat)}
+      {...tintedPill(active.includes(cat), CATEGORY_COLORS[cat])}
+    >
+      {cat === 'Don' ? 'DON!!' : cat}
+    </TogglePill>
+  ))
+}
+
+/** One-tap color and category row above the grid, for widths where the filter panel isn't docked */
+export function QuickFilters() {
+  return (
+    <div role="group" aria-label="Quick filters" className="lg:hidden -mx-4 sm:-mx-6 mb-3 flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none] px-4 sm:px-6 py-1">
+      <ColorPills />
+      <span aria-hidden="true" className="mx-1 h-6 w-px shrink-0 bg-slate-200 dark:bg-[#2e303a]" />
+      <CategoryPills />
+    </div>
+  )
+}
+
+export default function FilterBar({ docked }: { docked: boolean }) {
   const filters = useAppStore((state) => state.filters)
   const setFilters = useAppStore((state) => state.setFilters)
   const setSearchScope = useAppStore((state) => state.setSearchScope)
@@ -196,14 +251,6 @@ export default function FilterBar() {
   const blocks = useAppStore((state) => state.blocks)
   const totalCards = useAppStore((state) => state.totalCards)
   const searchLoading = useAppStore((state) => state.searchLoading)
-
-  const toggle = (key: 'colors' | 'categories' | 'rarities' | 'attributes' | 'sets', value: string | number) => {
-    const current = filters[key] as (string | number)[]
-    const next = current.includes(value as never)
-      ? current.filter((v) => v !== value)
-      : [...current, value]
-    setFilters({ [key]: next } as Partial<typeof filters>)
-  }
 
   const closeSidebar = () => {
     window.dispatchEvent(new CustomEvent('optcg-close-sidebar'))
@@ -216,48 +263,16 @@ export default function FilterBar() {
       : `Show ${new Intl.NumberFormat().format(totalCards)} results`
 
   return (
-    <div className="space-y-0 pb-24">
+    <div className={`space-y-0 pb-24 ${docked ? 'lg:pb-6' : ''}`}>
       <FilterSection label="Colors" count={filters.colors.length} defaultExpanded>
         <div className="flex flex-wrap gap-1">
-          {ALL_COLORS.map((color) => (
-            <TogglePill
-              key={color}
-              active={filters.colors.includes(color)}
-              onClick={() => toggle('colors', color)}
-              style={
-                filters.colors.includes(color)
-                  ? { backgroundColor: COLOR_HEX[color] + '20', borderColor: COLOR_HEX[color] + '60', color: COLOR_HEX[color] }
-                  : {}
-              }
-            >
-              <span className="inline-flex items-center gap-1">
-                <span
-                  className="w-1.5 h-1.5 rounded-full"
-                  style={{ backgroundColor: COLOR_HEX[color] }}
-                />
-                {color}
-              </span>
-            </TogglePill>
-          ))}
+          <ColorPills />
         </div>
       </FilterSection>
 
       <FilterSection label="Category" count={filters.categories.length} defaultExpanded>
         <div className="flex flex-wrap gap-1">
-          {ALL_CATEGORIES.map((cat) => (
-            <TogglePill
-              key={cat}
-              active={filters.categories.includes(cat)}
-              onClick={() => toggle('categories', cat)}
-              style={
-                filters.categories.includes(cat)
-                  ? { backgroundColor: CATEGORY_COLORS[cat] + '20', borderColor: CATEGORY_COLORS[cat] + '60', color: CATEGORY_COLORS[cat] }
-                  : {}
-              }
-            >
-              {cat === 'Don' ? 'DON!!' : cat}
-            </TogglePill>
-          ))}
+          <CategoryPills />
         </div>
       </FilterSection>
 
@@ -373,7 +388,7 @@ export default function FilterBar() {
         />
       </FilterSection>
 
-      <div className="sticky bottom-0 -mx-4 border-t border-slate-200 bg-white/95 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur supports-[backdrop-filter]:bg-white/85 dark:border-[#2e303a] dark:bg-[#1a1d2e]/95 dark:supports-[backdrop-filter]:bg-[#1a1d2e]/85">
+      <div className={`sticky bottom-0 -mx-4 border-t border-slate-200 bg-white/95 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur supports-[backdrop-filter]:bg-white/85 dark:border-[#2e303a] dark:bg-[#1a1d2e]/95 dark:supports-[backdrop-filter]:bg-[#1a1d2e]/85 ${docked ? 'lg:hidden' : ''}`}>
         <button
           type="button"
           onClick={closeSidebar}

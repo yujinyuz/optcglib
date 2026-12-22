@@ -17,6 +17,10 @@ body {
   transition: background-color 200ms var(--ease-out-quart), color 200ms var(--ease-out-quart);
 }
 
+.dark {
+  color-scheme: dark; /* scrollbars and native controls */
+}
+
 .dark body {
   background: #0f1117;
   color: #e2e8f0;

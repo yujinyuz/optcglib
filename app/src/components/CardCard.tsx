@@ -1,4 +1,4 @@
-import { memo } from 'react'
+import { memo, useState } from 'react'
 import type { Card } from '../types'
 import { COLOR_HEX, RARITY_SHORT, RARITY_FULL, CATEGORY_COLORS } from '../types'
 import { decodeHtmlEntities, escapeHtml, renderCardText, highlightSearchText, getAttributeIcon, getAttributeColor, getTextColorForBg, costCircleBg, getExternalImageUrl } from '../utils'
@@ -10,16 +10,22 @@ interface CardCardProps {
   displayName?: string
   /** Replaces the default click/Enter action (open the card) */
   onOpen?: () => void
+  /** Homepage tile: leaves room for the switch-art button and follows the "Show card text" setting */
+  gridTile?: boolean
 }
 
-const CardCard = memo(function CardCard({ card, displayName, onOpen }: CardCardProps) {
+const CardCard = memo(function CardCard({ card, displayName, onOpen, gridTile = false }: CardCardProps) {
   const setSelectedCard = useAppStore((state) => state.setSelectedCard)
   const open = onOpen ?? (() => setSelectedCard(card))
   const search = useAppStore((state) => state.filters.search)
   const loadExternalImages = useAppStore((state) => state.loadExternalImages)
   const isSlowConnection = useAppStore((state) => state.isSlowConnection)
   const slowConnectionOverride = useAppStore((state) => state.slowConnectionOverride)
+  const showCardText = useAppStore((state) => state.showCardText)
+  const [failedUrl, setFailedUrl] = useState<string | null>(null)
   const showImages = loadExternalImages && (!isSlowConnection || slowConnectionOverride)
+    && !(gridTile && card.img_url === failedUrl)
+  const artTile = gridTile && !showCardText && showImages && !!card.img_url
   const primaryColor = card.colors[0] ? COLOR_HEX[card.colors[0]] : '#64748b'
   const categoryColor = CATEGORY_COLORS[card.category]
 
@@ -54,14 +60,14 @@ const CardCard = memo(function CardCard({ card, displayName, onOpen }: CardCardP
       style={cardStyle}
     >
       {/* Color strip */}
-      <div
+      {!artTile && <div
         className="h-1.5 w-full shrink-0"
         style={{
           background: card.colors.length === 1
             ? primaryColor
             : `linear-gradient(90deg, ${card.colors.map((c) => COLOR_HEX[c]).join(', ')})`,
         }}
-      />
+      />}
 
       {/* Vertical counter strip — left edge */}
       {(!showImages && card.counter !== null) && (
@@ -121,6 +127,7 @@ const CardCard = memo(function CardCard({ card, displayName, onOpen }: CardCardP
             src={getExternalImageUrl(card.img_url)}
             alt={card.name}
             className="w-full aspect-[5/7] object-cover"
+            onError={() => setFailedUrl(card.img_url)}
           />
         </div>
       ) : card.img_url && (
@@ -138,8 +145,20 @@ const CardCard = memo(function CardCard({ card, displayName, onOpen }: CardCardP
         </div>
       )}
 
+      {artTile && (
+        <div className={`flex min-h-13 flex-col justify-center py-1.5 pl-2.5 ${card.has_parallel ? 'pr-12' : 'pr-2.5'}`}>
+          <h3 className="truncate text-sm leading-tight text-slate-900 dark:text-white card-name" title={decodeHtmlEntities(displayCardName)}>
+            <span dangerouslySetInnerHTML={{ __html: highlightSearchText(escapeHtml(decodeHtmlEntities(displayCardName)), search) }} />
+          </h3>
+          <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-[#94a3b8]">
+            <span className="truncate font-mono">{card.id}</span>
+            <span className="font-bold" title={RARITY_FULL[RARITY_SHORT[card.rarity]] || card.rarity}>{RARITY_SHORT[card.rarity] || card.rarity}</span>
+          </div>
+        </div>
+      )}
+
       {/* Effect -> Category -> Name -> Type */}
-      <div className={`flex-1 py-2 flex flex-col min-h-0 ${(!showImages && card.counter !== null) ? 'pl-5 pr-2.5' : 'px-2.5'}`}>
+      {!artTile && <div className={`flex-1 py-2 flex flex-col min-h-0 ${(!showImages && card.counter !== null) ? 'pl-5 pr-2.5' : 'px-2.5'}`}>
         {/* Category */}
         <div
           className="text-[10px] font-medium tracking-[0.3em] uppercase text-center"
@@ -157,7 +176,7 @@ const CardCard = memo(function CardCard({ card, displayName, onOpen }: CardCardP
         </div>
 
         {/* Name */}
-        <h3 className="mt-0.5 text-sm text-slate-900 dark:text-white text-center leading-snug line-clamp-2 card-name">
+        <h3 className="mt-0.5 text-sm text-slate-900 dark:text-white text-center leading-snug line-clamp-2 wrap-anywhere card-name">
           <span dangerouslySetInnerHTML={{ __html: highlightSearchText(escapeHtml(decodeHtmlEntities(displayCardName)), search) }} />{variantSuffix && <span className="text-[10px] font-normal text-slate-400 dark:text-[#64748b]">{variantSuffix}</span>}
         </h3>
 
@@ -191,10 +210,10 @@ const CardCard = memo(function CardCard({ card, displayName, onOpen }: CardCardP
           </div>
         )}
 
-      </div>
+      </div>}
 
       {/* Bottom banner — always dark */}
-      <div className="shrink-0 px-2.5 py-1.5 bg-slate-900 dark:bg-[#0c0e17] text-white flex items-center justify-between text-[10px]">
+      {!artTile && <div className={`shrink-0 px-2.5 py-1.5 bg-slate-900 dark:bg-[#0c0e17] text-white flex items-center justify-between text-[10px] ${gridTile && card.has_parallel ? 'min-h-11 pr-12' : ''}`}>
         <span className="font-mono">{card.id}</span>
         <div className="flex items-center gap-1">
           {isLeader ? (
@@ -211,13 +230,13 @@ const CardCard = memo(function CardCard({ card, displayName, onOpen }: CardCardP
               {card.block_number ?? 'X'}
             </span>
           )}
-          {card.has_parallel && (
+          {card.has_parallel && !gridTile && (
             <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-amber-500/80 text-[10px] font-bold" title="Parallel art available">
               ★
             </span>
           )}
         </div>
-      </div>
+      </div>}
     </div>
   )
 })

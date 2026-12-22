@@ -13,11 +13,7 @@ import {
   subscribeInstallPrompt,
   type InstallPrompt,
 } from '../installPrompt'
-import {
-  RARITY_SHORT,
-  COLOR_HEX,
-  CATEGORY_COLORS,
-} from '../types'
+import { RARITY_SHORT } from '../types'
 import { getActiveFilterCount } from '../lib/filters'
 
 function isIOSDevice() {
@@ -231,6 +227,8 @@ function SettingsMenu({ deferredPrompt, onInstall, installSuccess }: {
   const setLoadExternalImages = useAppStore((state) => state.setLoadExternalImages)
   const preferAltArt = useAppStore((state) => state.preferAltArt)
   const setPreferAltArt = useAppStore((state) => state.setPreferAltArt)
+  const setShowCardText = useAppStore((state) => state.setShowCardText)
+  const showCardText = useAppStore((state) => state.showCardText)
   const isSlowConnection = useAppStore((state) => state.isSlowConnection)
   const slowConnectionOverride = useAppStore((state) => state.slowConnectionOverride)
   const setSlowConnectionOverride = useAppStore((state) => state.setSlowConnectionOverride)
@@ -321,6 +319,17 @@ function SettingsMenu({ deferredPrompt, onInstall, installSuccess }: {
               <span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform ${preferAltArt ? 'translate-x-5' : 'translate-x-0'}`} />
             </button>
           </div>}
+          {loadExternalImages && <div className="flex items-center justify-between pl-6 pr-3 pb-3">
+            <span className="text-xs text-slate-500 dark:text-[#94a3b8]">Show card text</span>
+            <button
+              onClick={() => setShowCardText(!showCardText)}
+              aria-pressed={showCardText}
+              aria-label="Show card text"
+              className={`relative w-11 h-6 rounded-full transition-all ${showCardText ? 'bg-[#3b82f6]' : 'bg-slate-200 dark:bg-[#3a3d4a]'}`}
+            >
+              <span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform ${showCardText ? 'translate-x-5' : 'translate-x-0'}`} />
+            </button>
+          </div>}
 
           <div className="border-t border-slate-100 dark:border-[#2e303a] my-1" />
           {!isStandalone && installSuccess && (
@@ -390,7 +399,7 @@ function SettingsMenu({ deferredPrompt, onInstall, installSuccess }: {
 
 const RECENT_KEY = 'optcg-recent-searches'
 
-function TopSearchBar({ onFocusChange }: { onFocusChange: (focused: boolean) => void }) {
+function TopSearchBar() {
   const searchInput = useAppStore((state) => state.searchInput)
   const setSearchInput = useAppStore((state) => state.setSearchInput)
   const setSearchFilter = useAppStore((state) => state.setSearchFilter)
@@ -423,22 +432,23 @@ function TopSearchBar({ onFocusChange }: { onFocusChange: (focused: boolean) => 
   const suggestions = focused ? recent.filter((t) => t.toLowerCase().includes(q) && t.toLowerCase() !== q) : []
 
   return (
-    <div className="relative flex-1 min-w-0 max-w-xs">
+    <div className="relative order-last basis-full sm:order-none sm:basis-0 sm:flex-1 min-w-0 max-w-2xl">
       <input
         type="text"
         aria-label="Search cards"
-        placeholder="Search..."
+        placeholder="Card name, ID or effect"
         value={searchInput}
         onChange={(e) => handleChange(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
-        onFocus={() => { setFocused(true); onFocusChange(true) }}
-        onBlur={() => { setFocused(false); onFocusChange(false); saveRecent(useAppStore.getState().searchInput) }}
-        className={`w-full bg-transparent border-0 border-b rounded-none pl-2 pr-14 py-2 text-base sm:text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-[#64748b] focus:outline-none focus:ring-0 focus-visible:outline-none transition-colors ${searchLoading ? 'border-[#3b82f6] dark:border-[#60a5fa]' : 'border-slate-300 dark:border-[#3a3d4a] focus:border-slate-900 dark:focus:border-white'}`}
+        onFocus={() => { setFocused(true) }}
+        onBlur={() => { setFocused(false); saveRecent(useAppStore.getState().searchInput) }}
+        className={`w-full h-11 rounded-lg border bg-white dark:bg-[#1a1d2e] pl-3 pr-16 text-base text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-[#94a3b8] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#3b82f6]/40 transition-colors ${searchLoading ? 'border-[#3b82f6] dark:border-[#60a5fa]' : 'border-slate-300 dark:border-[#3a3d4a] focus:border-[#3b82f6] dark:focus:border-[#60a5fa]'}`}
       />
-      <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
+      <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
         {searchInput && !searchLoading && (
           <button
             onClick={() => handleChange('')}
+            aria-label="Clear search"
             className="p-2 text-slate-400 dark:text-[#64748b] hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#25283a] rounded-lg transition-all"
           >
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -512,11 +522,12 @@ function ActiveFilterChips() {
   const filters = useAppStore((state) => state.filters)
   const setFilters = useAppStore((state) => state.setFilters)
   const resetFilters = useAppStore((state) => state.resetFilters)
-  const [exiting, setExiting] = useState<{ key: string; label: string; color?: string; onRemove: () => void }[]>([])
+  const activeFilterCount = getActiveFilterCount(filters)
+  const [exiting, setExiting] = useState<{ key: string; label: string; onRemove: () => void }[]>([])
   const reducedMotion = prefersReducedMotion()
 
   const currentChips = useMemo(() => {
-    const chips: { key: string; label: string; onRemove: () => void; color?: string }[] = []
+    const chips: { key: string; label: string; onRemove: () => void }[] = []
 
     if (filters.search) {
       chips.push({
@@ -526,19 +537,7 @@ function ActiveFilterChips() {
       })
     }
 
-    filters.colors.forEach((c) => chips.push({
-      key: `color-${c}`,
-      label: c,
-      onRemove: () => setFilters({ colors: now().colors.filter((v) => v !== c) }),
-      color: COLOR_HEX[c],
-    }))
-
-    filters.categories.forEach((c) => chips.push({
-      key: `cat-${c}`,
-      label: c === 'Don' ? 'DON!!' : c,
-      onRemove: () => setFilters({ categories: now().categories.filter((v) => v !== c) }),
-      color: CATEGORY_COLORS[c],
-    }))
+    // Colors and categories have no chip: their pills are always on screen (QuickFilters or the docked panel)
 
     filters.rarities.forEach((r) => chips.push({
       key: `rarity-${r}`,
@@ -614,16 +613,13 @@ function ActiveFilterChips() {
 
   return (
     <div className="shrink-0 bg-slate-50/80 dark:bg-[#0f1117]/80 border-b border-slate-200/40 dark:border-[#2e303a]/40 px-3 sm:px-6 py-2">
-      <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide">
+      <div className="flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none]">
         {currentChips.map((chip) => (
           <button
             key={chip.key}
             onClick={() => handleRemove(chip)}
             className="shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium active:scale-95 border animate-[chipIn_180ms_var(--ease-out-quart)_both]"
-            style={chip.color
-              ? { backgroundColor: chip.color + '18', borderColor: chip.color + '40', color: chip.color }
-              : { backgroundColor: 'rgba(59,130,246,0.08)', borderColor: 'rgba(59,130,246,0.25)', color: '#3b82f6' }
-            }
+            style={{ backgroundColor: 'rgba(59,130,246,0.08)', borderColor: 'rgba(59,130,246,0.25)', color: '#3b82f6' }}
           >
             {chip.label}
             <svg className="w-3 h-3 opacity-60" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
@@ -635,10 +631,7 @@ function ActiveFilterChips() {
           <button
             key={chip.key}
             className="shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium border animate-[chipOut_180ms_var(--ease-out-quart)_both]"
-            style={chip.color
-              ? { backgroundColor: chip.color + '18', borderColor: chip.color + '40', color: chip.color }
-              : { backgroundColor: 'rgba(59,130,246,0.08)', borderColor: 'rgba(59,130,246,0.25)', color: '#3b82f6' }
-            }
+            style={{ backgroundColor: 'rgba(59,130,246,0.08)', borderColor: 'rgba(59,130,246,0.25)', color: '#3b82f6' }}
           >
             {chip.label}
             <svg className="w-3 h-3 opacity-60" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
@@ -646,7 +639,7 @@ function ActiveFilterChips() {
             </svg>
           </button>
         ))}
-        {currentChips.length > 1 && (
+        {activeFilterCount > 1 && (
           <button
             onClick={handleReset}
             className="shrink-0 text-xs text-slate-400 dark:text-[#64748b] hover:text-slate-600 dark:hover:text-[#94a3b8] transition-colors ml-1 px-1.5 py-1"
@@ -727,16 +720,20 @@ function InstallBanner({ deferredPrompt, onInstall }: {
   )
 }
 
+const navItem = 'h-11 items-center gap-1.5 px-2.5 text-sm font-medium text-slate-600 dark:text-[#94a3b8] hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#1a1d2e] aria-[current=page]:text-slate-900 dark:aria-[current=page]:text-white aria-[current=page]:bg-slate-200/70 dark:aria-[current=page]:bg-[#1a1d2e] rounded-lg active:scale-95 transition-all'
+
 export default function Layout() {
   const navigate = useNavigate()
   // The grid search/filters don't apply on these pages
-  const hideFilters = ['/deck', '/prices'].includes(useLocation().pathname)
+  const { pathname } = useLocation()
+  const hideFilters = ['/deck', '/prices'].includes(pathname)
+  // Only the grid has results to show beside the panel
+  const docked = pathname === '/'
   const filters = useAppStore((state) => state.filters)
   const resetFilters = useAppStore((state) => state.resetFilters)
   const setSelectedCard = useAppStore((state) => state.setSelectedCard)
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [sidebarClosing, setSidebarClosing] = useState(false)
-  const [searchFocused, setSearchFocused] = useState(false)
   const [dragOffset, setDragOffset] = useState(0)
   const [isDragging, setIsDragging] = useState(false)
   const [deferredPrompt, setDeferredPrompt] = useState<InstallPrompt | null>(() => getInstallPrompt())
@@ -833,178 +830,164 @@ export default function Layout() {
       {/* Overlay backdrop */}
       {sidebarOpen && (
         <div
-          className={`fixed inset-0 z-30 bg-black/40 ${sidebarClosing ? `animate-[sidebarOverlayOut_${duration}ms_var(--ease-out-quart)_forwards]` : ''}`}
+          className={`fixed inset-0 z-30 bg-black/40 ${docked ? 'lg:hidden' : ''} ${sidebarClosing ? `animate-[sidebarOverlayOut_${duration}ms_var(--ease-out-quart)_forwards]` : ''}`}
           onClick={() => { setSidebarClosing(true); setTimeout(() => { setSidebarOpen(false); setSidebarClosing(false) }, duration) }}
           style={!sidebarClosing ? { animation: `sidebarOverlayIn ${duration}ms var(--ease-out-quart) forwards` } : undefined}
         />
       )}
 
-      {/* Filter panel: bottom sheet on mobile, right drawer on desktop */}
-      <aside
-        className={`fixed z-30 bg-white dark:bg-[#1a1d2e] border-t sm:border-t-0 sm:border-l border-slate-200 dark:border-[#2e303a] overflow-y-auto overscroll-y-none shadow-xl inset-x-0 bottom-0 sm:inset-y-0 sm:inset-x-auto sm:top-0 sm:right-0 sm:bottom-0 sm:w-80 sm:h-screen rounded-t-2xl sm:rounded-none max-h-[70vh] landscape:max-h-[60vh] sm:max-h-none ${
-          sidebarClosing
-            ? 'translate-y-full sm:translate-x-full sm:translate-y-0'
-            : sidebarOpen
-              ? 'translate-y-0 sm:translate-x-0 sm:translate-y-0'
-              : 'translate-y-full sm:translate-x-full sm:translate-y-0'
-        }`}
-        style={{
-          transition: isDragging ? 'none' : sidebarOpen && !sidebarClosing
-            ? `transform ${duration}ms var(--ease-spring-default)`
-            : `transform ${duration}ms var(--ease-out-quart)`,
-          transform: dragOffset > 0 ? `translateY(${dragOffset}px)` : undefined,
-        }}
-      >
-        <div className="sticky top-0 z-10 border-b border-slate-200 bg-white/95 px-4 pb-4 pt-4 backdrop-blur supports-[backdrop-filter]:bg-white/85 dark:border-[#2e303a] dark:bg-[#1a1d2e]/95 dark:supports-[backdrop-filter]:bg-[#1a1d2e]/85">
-          {/* Mobile drag handle */}
-          <div
-            className="flex justify-center mb-4 sm:hidden cursor-grab active:cursor-grabbing"
-            style={{ touchAction: 'none' }}
-            onPointerDown={(e) => {
-              ;(e.target as HTMLElement).setPointerCapture(e.pointerId)
-              handleDragStart(e.clientY)
-            }}
-            onPointerMove={(e) => handleDragMove(e.clientY)}
-            onPointerUp={handleDragEnd}
-            onLostPointerCapture={handleDragEnd}
-          >
-            <div
-              className="w-10 h-1.5 rounded-full bg-slate-300 dark:bg-[#3a3d4a] transition-colors duration-150"
-              style={{
-                backgroundColor: dragOffset > 20
-                  ? `rgba(59, 130, 246, ${Math.min(dragOffset / dismissThreshold, 1)})`
-                  : undefined,
-              }}
-            />
-          </div>
-          {dragOffset > 20 && (
-            <div
-              className="text-center text-xs text-slate-400 dark:text-[#64748b] -mt-2 mb-2 sm:hidden transition-opacity"
-              style={{ opacity: Math.min((dragOffset - 20) / 40, 1) }}
-            >
-              Swipe down to close
-            </div>
-          )}
-
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <span className="text-base font-bold tracking-tight text-slate-900 dark:text-white">Filters</span>
-              <div className="mt-1 text-xs text-slate-500 dark:text-[#94a3b8]">
-                {activeFilterCount === 0 ? 'Browse all cards' : `${activeFilterCount} active ${activeFilterCount === 1 ? 'filter' : 'filters'}`}
-              </div>
-            </div>
-            <div className="flex items-center gap-1">
-              {activeFilterCount > 0 && (
-                <button
-                  onClick={resetFilters}
-                  className="rounded-lg px-3 py-3 text-xs font-semibold text-[#3b82f6] transition-colors hover:bg-slate-100 dark:text-[#60a5fa] dark:hover:bg-[#25283a]"
-                >
-                  Clear all
-                </button>
-              )}
-              <button
-                onClick={() => { setSidebarClosing(true); setTimeout(() => { setSidebarOpen(false); setSidebarClosing(false) }, duration) }}
-                className="p-3 text-slate-500 dark:text-[#94a3b8] hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#25283a] rounded-lg transition-colors"
-              >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div className="px-4">
-          <FilterBar />
-        </div>
-      </aside>
-
       {/* Main area: fixed navbar + scrollable content */}
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* Navbar */}
-        <div
-          className={`shrink-0 border-b transition-colors duration-200 px-3 sm:px-6 py-2.5 sm:py-3 ${
-            searchFocused
-              ? 'bg-slate-50/60 dark:bg-[#0f1117]/60 border-slate-200/30 dark:border-[#2e303a]/30'
-              : 'bg-slate-50 dark:bg-[#0f1117] border-slate-200/60 dark:border-[#2e303a]/60'
+        {/* Navbar. Pinned where it holds the search; on phones the logo row scrolls off and the search row stays. */}
+        <header
+          className={`shrink-0 border-b border-slate-200 dark:border-[#2e303a] bg-slate-50 dark:bg-[#0f1117] px-3 sm:px-6 py-2 sm:py-0 sm:h-16 sm:flex sm:items-center ${
+            hideFilters ? '' : 'sticky -top-[52px] sm:top-0 z-[25]'
           }`}
         >
-          <div className="flex items-center justify-between gap-1.5 sm:gap-2 flex-nowrap">
-            <div
-              className={`shrink-0 group cursor-pointer transition-opacity duration-200 ${
-                searchFocused ? 'opacity-40' : 'opacity-100'
-              }`}
+          <div className="flex flex-1 min-w-0 flex-wrap sm:flex-nowrap items-center justify-between gap-x-2 gap-y-2 sm:gap-x-6">
+            <button
+              type="button"
+              className="shrink-0 h-11 flex flex-col items-center justify-center rounded-lg cursor-pointer"
               onClick={() => {
                 navigate('/')
                 resetFilters()
                 setSelectedCard(null)
               }}
-              title="Go home"
+              aria-label="Home, clear search and filters"
             >
-              <div className="transition-transform duration-200 group-hover:scale-[1.02]">
-                <img
-                  src="/logo-op.png"
-                  alt="ONE PIECE CARD GAME"
-                  className="h-4 sm:h-5 w-auto dark:hidden"
-                />
-                <img
-                  src="/logo-op-white.png"
-                  alt="ONE PIECE CARD GAME"
-                  className="h-4 sm:h-5 w-auto hidden dark:block"
-                />
-              </div>
-              <div className="text-[4px] sm:text-[5px] font-bold tracking-wider text-slate-400 dark:text-[#64748b] uppercase leading-none mt-0.5 text-center transition-colors duration-200 group-hover:text-[#c8963e]">
-                Offline Library
-              </div>
-            </div>
-            <div className="flex items-center gap-0.5 min-w-0">
-              {!hideFilters && <TopSearchBar onFocusChange={setSearchFocused} />}
+              <img src="/logo-op.png" alt="" className="h-5 w-auto dark:hidden" />
+              <img src="/logo-op-white.png" alt="" className="h-5 w-auto hidden dark:block" />
+              <span className="mt-1 text-[10px] font-semibold leading-none text-slate-600 dark:text-[#94a3b8]">Offline Library</span>
+            </button>
+            {!hideFilters && <TopSearchBar />}
+            <nav className="flex items-center gap-0.5 shrink-0">
               {!hideFilters && <button
                 type="button"
                 onClick={() => setSidebarOpen(true)}
-                className="hidden sm:flex p-3 text-slate-500 dark:text-[#94a3b8] hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#1a1d2e] rounded-lg active:scale-95 transition-all"
-                style={{ transition: 'transform 150ms var(--ease-spring-tight), background-color 150ms, color 150ms' }}
-                aria-label="Open filters"
+                className={`hidden sm:flex ${docked ? 'lg:hidden' : ''} ${navItem}`}
               >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
                   <path strokeLinecap="round" strokeLinejoin="round" d="M7 7h.01M17 7h.01M12 7h.01" />
                 </svg>
+                Filters
               </button>}
               <button
                 type="button"
                 onClick={() => navigate('/deck')}
-                className="p-3 text-slate-500 dark:text-[#94a3b8] hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#1a1d2e] rounded-lg active:scale-95 transition-all"
-                aria-label="Deck list"
-                title="Deck list"
+                className={`flex ${navItem}`}
+                aria-current={pathname === '/deck' ? 'page' : undefined}
               >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
                 </svg>
+                Deck
               </button>
               <button
                 type="button"
                 onClick={() => navigate('/prices')}
-                className="p-3 text-slate-500 dark:text-[#94a3b8] hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#1a1d2e] rounded-lg active:scale-95 transition-all"
-                aria-label="Price changes"
-                title="Price changes"
+                className={`flex ${navItem}`}
+                aria-current={pathname === '/prices' ? 'page' : undefined}
               >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M3 17l6-6 4 4 8-8m0 0h-6m6 0v6" />
                 </svg>
+                Prices
               </button>
               <SettingsMenu deferredPrompt={deferredPrompt} onInstall={handleInstall} installSuccess={installSuccess} />
-            </div>
+            </nav>
           </div>
-        </div>
-
-        {/* Active filter chips */}
-        {!hideFilters && <ActiveFilterChips />}
+        </header>
 
         {/* The document scrolls; overflow here or hidden above would break sticky children */}
-        <main className="flex-1 min-w-0">
-          <Outlet />
-        </main>
+        <div className="flex-1 flex min-w-0">
+        {/* Filter panel: bottom sheet on mobile, right drawer on tablets, docked beside the grid from lg up */}
+        <aside
+          className={`fixed z-30 bg-white dark:bg-[#1a1d2e] border-t sm:border-t-0 sm:border-l border-slate-200 dark:border-[#2e303a] overflow-y-auto overscroll-y-none shadow-xl inset-x-0 bottom-0 sm:inset-y-0 sm:inset-x-auto sm:top-0 sm:right-0 sm:bottom-0 sm:w-80 sm:h-screen rounded-t-2xl sm:rounded-none max-h-[70vh] sm:max-h-none ${
+            docked ? 'lg:visible lg:sticky lg:top-16 lg:right-auto lg:bottom-auto lg:z-10 lg:w-72 lg:shrink-0 lg:self-start lg:h-[calc(100vh-4rem)] lg:translate-x-0! lg:border-l-0 lg:border-r lg:shadow-none' : ''
+          } ${sidebarOpen ? '' : 'invisible'} ${
+            sidebarClosing
+              ? 'translate-y-full sm:translate-x-full sm:translate-y-0'
+              : sidebarOpen
+                ? 'translate-y-0 sm:translate-x-0 sm:translate-y-0'
+                : 'translate-y-full sm:translate-x-full sm:translate-y-0'
+          }`}
+          style={{
+            transition: isDragging ? 'none' : sidebarOpen && !sidebarClosing
+              ? `transform ${duration}ms var(--ease-spring-default)`
+              : `transform ${duration}ms var(--ease-out-quart)`,
+            transform: dragOffset > 0 ? `translateY(${dragOffset}px)` : undefined,
+          }}
+        >
+          <div className="sticky top-0 z-10 border-b border-slate-200 bg-white/95 px-4 pb-4 pt-4 backdrop-blur supports-[backdrop-filter]:bg-white/85 dark:border-[#2e303a] dark:bg-[#1a1d2e]/95 dark:supports-[backdrop-filter]:bg-[#1a1d2e]/85">
+            {/* Mobile drag handle */}
+            <div
+              className="flex justify-center mb-4 sm:hidden cursor-grab active:cursor-grabbing"
+              style={{ touchAction: 'none' }}
+              onPointerDown={(e) => {
+                ;(e.target as HTMLElement).setPointerCapture(e.pointerId)
+                handleDragStart(e.clientY)
+              }}
+              onPointerMove={(e) => handleDragMove(e.clientY)}
+              onPointerUp={handleDragEnd}
+              onLostPointerCapture={handleDragEnd}
+            >
+              <div
+                className="w-10 h-1.5 rounded-full bg-slate-300 dark:bg-[#3a3d4a] transition-colors duration-150"
+                style={{
+                  backgroundColor: dragOffset > 20
+                    ? `rgba(59, 130, 246, ${Math.min(dragOffset / dismissThreshold, 1)})`
+                    : undefined,
+                }}
+              />
+            </div>
+            {dragOffset > 20 && (
+              <div
+                className="text-center text-xs text-slate-400 dark:text-[#64748b] -mt-2 mb-2 sm:hidden transition-opacity"
+                style={{ opacity: Math.min((dragOffset - 20) / 40, 1) }}
+              >
+                Swipe down to close
+              </div>
+            )}
+
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <span className="text-base font-bold tracking-tight text-slate-900 dark:text-white">Filters</span>
+                <div className="mt-1 text-xs text-slate-500 dark:text-[#94a3b8]">
+                  {activeFilterCount === 0 ? 'Browse all cards' : `${activeFilterCount} active ${activeFilterCount === 1 ? 'filter' : 'filters'}`}
+                </div>
+              </div>
+              <div className="flex items-center gap-1">
+                {activeFilterCount > 0 && (
+                  <button
+                    onClick={resetFilters}
+                    className="rounded-lg px-3 py-3 text-xs font-semibold text-[#3b82f6] transition-colors hover:bg-slate-100 dark:text-[#60a5fa] dark:hover:bg-[#25283a]"
+                  >
+                    Clear all
+                  </button>
+                )}
+                <button
+                  onClick={() => { setSidebarClosing(true); setTimeout(() => { setSidebarOpen(false); setSidebarClosing(false) }, duration) }}
+                  aria-label="Close filters"
+                  className={`${docked ? 'lg:hidden' : ''} p-3 text-slate-500 dark:text-[#94a3b8] hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#25283a] rounded-lg transition-colors`}
+                >
+                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="px-4">
+            <FilterBar docked={docked} />
+          </div>
+        </aside>
+          <main className="flex-1 min-w-0">
+            {!hideFilters && <ActiveFilterChips />}
+            <Outlet />
+          </main>
+        </div>
 
         {/* Mobile filter FAB — replaces navbar filter button on small screens */}
         {!hideFilters && <FilterFAB sidebarOpen={sidebarOpen} />}
