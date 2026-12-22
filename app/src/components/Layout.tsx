@@ -280,7 +280,7 @@ function SettingsMenu({ deferredPrompt, onInstall, installSuccess }: {
           else { setOpen(true); setClosing(false) }
         }}
         className={`p-3.5 text-slate-500 dark:text-[#94a3b8] hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#1a1d2e] rounded-lg transition-all ${open ? 'rotate-45' : 'rotate-0'}`}
-        style={{ transition: `color 150ms, background-color 150ms, transform ${reducedMotion ? 150 : 200}ms var(--ease-spring-tight)` }}
+        style={{ transition: `color 150ms, background-color 150ms, rotate ${reducedMotion ? 100 : 200}ms var(--ease-out-quart)` }}
         aria-label="Settings"
       >
         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -293,7 +293,7 @@ function SettingsMenu({ deferredPrompt, onInstall, installSuccess }: {
           className="absolute right-0 top-full mt-1 w-52 sm:w-56 bg-white dark:bg-[#1a1d2e] border border-slate-200 dark:border-[#2e303a] rounded-xl shadow-lg py-2 z-50 origin-top-right max-h-[calc(100vh-4rem)] overflow-y-auto"
           style={closing
             ? { animation: `menuOutSpring ${reducedMotion ? 100 : 150}ms var(--ease-out-quart) forwards` }
-            : { animation: `menuInSpring ${reducedMotion ? 100 : 180}ms var(--ease-spring-tight) forwards` }
+            : { animation: `menuInSpring ${reducedMotion ? 100 : 180}ms var(--ease-out-quart) forwards` }
           }
         >
           <LanguageToggle label="Language" value={preferredLanguage} onChange={setPreferredLanguage} />
@@ -516,16 +516,11 @@ function formatRangeLabel(min: number | null, max: number | null, defaultMin: st
 }
 
 /** Active filter chips shown below navbar */
-// Chip removal runs after the exit animation, so it reads filters then; the render's copy may be stale
-const now = () => useAppStore.getState().filters
-
 function ActiveFilterChips() {
   const filters = useAppStore((state) => state.filters)
   const setFilters = useAppStore((state) => state.setFilters)
   const resetFilters = useAppStore((state) => state.resetFilters)
   const activeFilterCount = getActiveFilterCount(filters)
-  const [exiting, setExiting] = useState<{ key: string; label: string; onRemove: () => void }[]>([])
-  const reducedMotion = prefersReducedMotion()
 
   const currentChips = useMemo(() => {
     const chips: { key: string; label: string; onRemove: () => void }[] = []
@@ -543,19 +538,19 @@ function ActiveFilterChips() {
     filters.rarities.forEach((r) => chips.push({
       key: `rarity-${r}`,
       label: RARITY_SHORT[r] || r,
-      onRemove: () => setFilters({ rarities: now().rarities.filter((v) => v !== r) }),
+      onRemove: () => setFilters({ rarities: filters.rarities.filter((v) => v !== r) }),
     }))
 
     filters.attributes.forEach((a) => chips.push({
       key: `attr-${a}`,
       label: a,
-      onRemove: () => setFilters({ attributes: now().attributes.filter((v) => v !== a) }),
+      onRemove: () => setFilters({ attributes: filters.attributes.filter((v) => v !== a) }),
     }))
 
     filters.sets.forEach((s) => chips.push({
       key: `set-${s}`,
       label: s,
-      onRemove: () => setFilters({ sets: now().sets.filter((v) => v !== s) }),
+      onRemove: () => setFilters({ sets: filters.sets.filter((v) => v !== s) }),
     }))
 
     if (filters.blockMin != null || filters.blockMax != null) {
@@ -584,33 +579,7 @@ function ActiveFilterChips() {
     return chips
   }, [filters, setFilters])
 
-  if (currentChips.length === 0 && exiting.length === 0) return null
-
-  const handleRemove = (chip: typeof currentChips[0]) => {
-    if (reducedMotion) {
-      chip.onRemove()
-      return
-    }
-    setExiting((prev) => [...prev, chip])
-    setTimeout(() => {
-      chip.onRemove()
-      setExiting((prev) => prev.filter((c) => c.key !== chip.key))
-    }, 180)
-  }
-
-  const handleReset = () => {
-    if (reducedMotion) {
-      resetFilters()
-      return
-    }
-    const toExit = currentChips
-    if (toExit.length === 0) return
-    setExiting((prev) => [...prev, ...toExit])
-    setTimeout(() => {
-      resetFilters()
-      setExiting((prev) => prev.filter((c) => !toExit.some((t) => t.key === c.key)))
-    }, 180)
-  }
+  if (currentChips.length === 0) return null
 
   return (
     <div className="shrink-0 bg-slate-50/80 dark:bg-[#0f1117]/80 border-b border-slate-200/40 dark:border-[#2e303a]/40 px-3 sm:px-6 py-2">
@@ -618,20 +587,8 @@ function ActiveFilterChips() {
         {currentChips.map((chip) => (
           <button
             key={chip.key}
-            onClick={() => handleRemove(chip)}
+            onClick={chip.onRemove}
             className="shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium active:scale-95 border animate-[chipIn_180ms_var(--ease-out-quart)_both]"
-            style={{ backgroundColor: 'rgba(59,130,246,0.08)', borderColor: 'rgba(59,130,246,0.25)', color: '#3b82f6' }}
-          >
-            {chip.label}
-            <svg className="w-3 h-3 opacity-60" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        ))}
-        {exiting.map((chip) => (
-          <button
-            key={chip.key}
-            className="shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium border animate-[chipOut_180ms_var(--ease-out-quart)_both]"
             style={{ backgroundColor: 'rgba(59,130,246,0.08)', borderColor: 'rgba(59,130,246,0.25)', color: '#3b82f6' }}
           >
             {chip.label}
@@ -642,7 +599,7 @@ function ActiveFilterChips() {
         ))}
         {activeFilterCount > 1 && (
           <button
-            onClick={handleReset}
+            onClick={resetFilters}
             className="shrink-0 text-xs text-slate-400 dark:text-[#64748b] hover:text-slate-600 dark:hover:text-[#94a3b8] transition-colors ml-1 px-1.5 py-1"
           >
             Clear all
@@ -831,9 +788,9 @@ export default function Layout() {
       {/* Overlay backdrop */}
       {sidebarOpen && (
         <div
-          className={`fixed inset-0 z-30 bg-black/40 ${docked ? 'lg:hidden' : ''} ${sidebarClosing ? `animate-[sidebarOverlayOut_${duration}ms_var(--ease-out-quart)_forwards]` : ''}`}
+          className={`fixed inset-0 z-30 bg-black/40 ${docked ? 'lg:hidden' : ''}`}
           onClick={() => { setSidebarClosing(true); setTimeout(() => { setSidebarOpen(false); setSidebarClosing(false) }, duration) }}
-          style={!sidebarClosing ? { animation: `sidebarOverlayIn ${duration}ms var(--ease-out-quart) forwards` } : undefined}
+          style={{ animation: `${sidebarClosing ? 'sidebarOverlayOut' : 'sidebarOverlayIn'} ${duration}ms var(--ease-out-quart) forwards` }}
         />
       )}
 
@@ -905,7 +862,7 @@ export default function Layout() {
         {/* Filter panel: bottom sheet on mobile, right drawer on tablets, docked beside the grid from lg up */}
         <aside
           className={`fixed z-30 bg-white dark:bg-[#1a1d2e] border-t sm:border-t-0 sm:border-l border-slate-200 dark:border-[#2e303a] overflow-y-auto overscroll-y-none shadow-xl inset-x-0 bottom-0 sm:inset-y-0 sm:inset-x-auto sm:top-0 sm:right-0 sm:bottom-0 sm:w-80 sm:h-screen rounded-t-2xl sm:rounded-none max-h-[70vh] sm:max-h-none ${
-            docked ? 'lg:visible lg:sticky lg:top-16 lg:right-auto lg:bottom-auto lg:z-10 lg:w-72 lg:shrink-0 lg:self-start lg:h-[calc(100vh-4rem)] lg:translate-x-0! lg:border-l-0 lg:border-r lg:shadow-none' : ''
+            docked ? 'lg:visible lg:sticky lg:top-16 lg:right-auto lg:bottom-auto lg:z-10 lg:w-72 lg:shrink-0 lg:self-start lg:h-[calc(100vh-4rem)] lg:translate-x-0! lg:transition-none! lg:border-l-0 lg:border-r lg:shadow-none' : ''
           } ${sidebarOpen ? '' : 'invisible'} ${
             sidebarClosing
               ? 'translate-y-full sm:translate-x-full sm:translate-y-0'
@@ -914,9 +871,7 @@ export default function Layout() {
                 : 'translate-y-full sm:translate-x-full sm:translate-y-0'
           }`}
           style={{
-            transition: isDragging ? 'none' : sidebarOpen && !sidebarClosing
-              ? `transform ${duration}ms var(--ease-spring-default)`
-              : `transform ${duration}ms var(--ease-out-quart)`,
+            transition: isDragging ? 'none' : `translate ${duration}ms var(--ease-out-quart), transform ${duration}ms var(--ease-out-quart)`,
             transform: dragOffset > 0 ? `translateY(${dragOffset}px)` : undefined,
           }}
         >

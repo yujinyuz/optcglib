@@ -91,7 +91,7 @@ function PriceRow({ data, baseId, entry, from, to, show, note, watched, onWatch 
         aria-label={`Watch ${entry.name_en ?? entry.name}, ${baseId} ${entry.rarity}`}
         title={watched ? 'Stop watching' : 'Watch'}
         onClick={onWatch}
-        className={`w-11 shrink-0 flex items-center justify-center focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#3b82f6] ${watched ? 'text-amber-600 dark:text-amber-400' : 'text-slate-500 dark:text-[#94a3b8] hover:text-slate-900 dark:hover:text-white'}`}
+        className={`w-11 shrink-0 flex items-center justify-center transition active:scale-90 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#3b82f6] ${watched ? 'text-amber-600 dark:text-amber-400' : 'text-slate-500 dark:text-[#94a3b8] hover:text-slate-900 dark:hover:text-white'}`}
       >
         <svg className="w-5 h-5" fill={watched ? 'currentColor' : 'none'} viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.75} aria-hidden="true">
           <path strokeLinejoin="round" d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" />

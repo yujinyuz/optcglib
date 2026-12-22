@@ -156,7 +156,7 @@ export default function ImageCacheModal({ isOpen, onClose }: ImageCacheModalProp
 
   const contentStyle = closing
     ? { animation: `modalContentOutSpring ${reducedMotion ? 100 : 200}ms var(--ease-out-quart) forwards` }
-    : { animation: `modalContentInSpring ${reducedMotion ? 100 : 250}ms var(--ease-spring-default) forwards` }
+    : { animation: `modalContentInSpring ${reducedMotion ? 100 : 250}ms var(--ease-out-quart) forwards` }
 
   const progressPct = progress && progress.total > 0
     ? Math.round((progress.done / progress.total) * 100)

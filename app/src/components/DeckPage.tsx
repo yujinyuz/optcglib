@@ -385,7 +385,7 @@ export default function DeckPage() {
     // The price summary takes 48px (two 20px lines and an 8px gap)
     const { cols, size } = fitGrid(shown.length, viewport.w - 16, viewport.h - 16 - (withPrice ? 48 : 0), 6, withPrice ? 50 : 18)
     return (
-    <div className="fixed inset-0 z-50 overflow-y-auto p-2 flex bg-slate-50 dark:bg-[#0f1117]" onClick={() => setShot(false)}>
+    <div className="fixed inset-0 z-50 overflow-y-auto p-2 flex animate-[modalOverlayIn_150ms_var(--ease-out-quart)] bg-slate-50 dark:bg-[#0f1117]" onClick={() => setShot(false)}>
       <div className="m-auto min-w-80">
         {withPrice && (
           <div className="mb-2 h-10 text-xs leading-5 tabular-nums text-slate-600 dark:text-[#94a3b8]">
@@ -473,7 +473,7 @@ export default function DeckPage() {
           {menuOpen && (
             <div
               id="deck-menu"
-              className="absolute right-0 top-full z-30 mt-1 w-56 py-1 rounded-lg shadow-lg border border-slate-200 dark:border-[#2e303a] bg-white dark:bg-[#1a1d2e]"
+              className="absolute right-0 top-full z-30 mt-1 w-56 origin-top-right animate-[menuInSpring_150ms_var(--ease-out-quart)] py-1 rounded-lg shadow-lg border border-slate-200 dark:border-[#2e303a] bg-white dark:bg-[#1a1d2e]"
               onClick={() => setMenuOpen(false)}
             >
               <button className={menuItem} onClick={saveAs}><Icon name="save" />Save as…</button>
@@ -515,7 +515,7 @@ export default function DeckPage() {
               </button>
             )}
             {resultsOpen && query.trim() && results && (results.cards.length > 0 || results.query === query) && (
-              <div className="absolute left-0 right-0 top-full mt-1 max-h-[60dvh] overflow-y-auto overscroll-contain rounded-lg shadow-xl border border-slate-200 dark:border-[#2e303a] bg-white dark:bg-[#1a1d2e] text-sm">
+              <div className="absolute left-0 right-0 top-full mt-1 max-h-[60dvh] animate-[modalOverlayIn_100ms_var(--ease-out-quart)] overflow-y-auto overscroll-contain rounded-lg shadow-xl border border-slate-200 dark:border-[#2e303a] bg-white dark:bg-[#1a1d2e] text-sm">
                 {results.cards.length === 0 ? (
                   <p className="px-3 py-4 text-slate-600 dark:text-[#94a3b8]">No cards match “{query.trim()}”.</p>
                 ) : (
@@ -608,7 +608,7 @@ export default function DeckPage() {
 
       {/* Fixed, so feedback shows wherever the page is scrolled */}
       <div role="status" className="fixed inset-x-0 bottom-6 z-40 flex justify-center px-4 pointer-events-none">
-        {message && <span className="flex items-center gap-3 pointer-events-auto px-4 py-2 rounded-lg shadow-lg text-sm font-medium bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900">
+        {message && <span key={message.text} className="animate-[fadeInUp_200ms_var(--ease-out-quart)] flex items-center gap-3 pointer-events-auto px-4 py-2 rounded-lg shadow-lg text-sm font-medium bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900">
           {message.text}
           {message.undo?.after === entries && (
             <button className="-my-2 min-h-11 px-2 font-bold underline" onClick={() => { setEntries(message.undo!.before); setMessage(null) }}>Undo</button>

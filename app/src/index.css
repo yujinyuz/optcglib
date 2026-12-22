@@ -149,16 +149,6 @@ body {
   to { opacity: 0; }
 }
 
-@keyframes modalContentIn {
-  from { opacity: 0; transform: scale(0.95) translateY(8px); }
-  to { opacity: 1; transform: scale(1) translateY(0); }
-}
-
-@keyframes modalContentOut {
-  from { opacity: 1; transform: scale(1) translateY(0); }
-  to { opacity: 0; transform: scale(0.95) translateY(8px); }
-}
-
 @keyframes sidebarOverlayIn {
   from { opacity: 0; }
   to { opacity: 1; }
@@ -169,25 +159,10 @@ body {
   to { opacity: 0; }
 }
 
-@keyframes menuIn {
-  from { opacity: 0; transform: scale(0.95) translateY(-4px); }
-  to { opacity: 1; transform: scale(1) translateY(0); }
-}
-
-@keyframes menuOut {
-  from { opacity: 1; transform: scale(1) translateY(0); }
-  to { opacity: 0; transform: scale(0.95) translateY(-4px); }
-}
-
-/* Easing tokens — spring-derived curves */
+/* Easing tokens */
 :root {
   --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
-  /* Spring presets — mass-spring-damper approximations */
-  --ease-spring-tight: cubic-bezier(0.20, 0.80, 0.30, 1.10);
-  --ease-spring-default: cubic-bezier(0.25, 0.90, 0.30, 1.05);
-  --ease-spring-soft: cubic-bezier(0.20, 0.70, 0.25, 1.00);
-  --ease-spring-snappy: cubic-bezier(0.15, 0.85, 0.35, 1.15);
 }
 
 *:focus-visible {
@@ -201,68 +176,13 @@ input[type="text"]:focus-visible {
   outline: none;
 }
 
-/* Staggered entrance for card grid */
-@keyframes cardIn {
-  from { opacity: 0; transform: translateY(6px) scale(0.97); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-
 /* Shimmer loading effect */
 @keyframes shimmer {
   0% { background-position: -200% 0; }
   100% { background-position: 200% 0; }
 }
 
-/* Zoom overlay fade */
-@keyframes zoomIn {
-  from { opacity: 0; transform: scale(0.9); }
-  to { opacity: 1; transform: scale(1); }
-}
-
-@keyframes zoomOut {
-  from { opacity: 1; transform: scale(1); }
-  to { opacity: 0; transform: scale(0.9); }
-}
-
-/* Install tooltip fade */
-@keyframes tooltipIn {
-  from { opacity: 0; transform: translateY(4px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes tooltipOut {
-  from { opacity: 1; transform: translateY(0); }
-  to { opacity: 0; transform: translateY(4px); }
-}
-
-/* View Transitions — card tile → modal morph */
-::view-transition-old(optcg-card-morph),
-::view-transition-new(optcg-card-morph) {
-  animation: none;
-}
-
-/* Spring-based panel transitions */
-@keyframes filterPanelIn {
-  from { transform: translateY(100%); }
-  to { transform: translateY(0); }
-}
-
-@keyframes filterPanelOut {
-  from { transform: translateY(0); }
-  to { transform: translateY(100%); }
-}
-
-@keyframes filterPanelInDesktop {
-  from { transform: translateX(100%); }
-  to { transform: translateX(0); }
-}
-
-@keyframes filterPanelOutDesktop {
-  from { transform: translateX(0); }
-  to { transform: translateX(100%); }
-}
-
-/* Spring-based modal with slight overshoot */
+/* Modal */
 @keyframes modalContentInSpring {
   from { opacity: 0; transform: scale(0.92) translateY(12px); }
   to { opacity: 1; transform: scale(1) translateY(0); }
@@ -273,7 +193,7 @@ input[type="text"]:focus-visible {
   to { opacity: 0; transform: scale(0.92) translateY(12px); }
 }
 
-/* Spring-based menu */
+/* Menu */
 @keyframes menuInSpring {
   from { opacity: 0; transform: scale(0.92) translateY(-6px); }
   to { opacity: 1; transform: scale(1) translateY(0); }
@@ -282,12 +202,6 @@ input[type="text"]:focus-visible {
 @keyframes menuOutSpring {
   from { opacity: 1; transform: scale(1) translateY(0); }
   to { opacity: 0; transform: scale(0.92) translateY(-6px); }
-}
-
-/* Spring stagger for card grid */
-@keyframes cardInSpring {
-  from { opacity: 0; transform: translateY(8px) scale(0.96); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 /* Skeleton shimmer loading effect */
@@ -317,18 +231,6 @@ input[type="text"]:focus-visible {
 @keyframes chipIn {
   from { opacity: 0; transform: scale(0.92) translateY(2px); }
   to { opacity: 1; transform: scale(1) translateY(0); }
-}
-
-@keyframes chipOut {
-  from { opacity: 1; transform: scale(1) translateY(0); }
-  to { opacity: 0; transform: scale(0.92) translateY(2px); }
-}
-
-/* Empty state illustration pulse */
-@keyframes emptyPulse {
-  0% { opacity: 0.4; transform: scale(1); }
-  50% { opacity: 0.7; transform: scale(1.03); }
-  100% { opacity: 0.4; transform: scale(1); }
 }
 
 @media (prefers-reduced-motion: reduce) {
