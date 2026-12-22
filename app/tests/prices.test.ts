@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { artFor, convert, formatMoney, latestPrice, parseRate, priceChanges, printingFor, type PriceData } from '../src/lib/prices.ts'
+import { artFor, convert, formatMoney, latestPrice, parseRate, priceChanges, priciest, printingFor, type PriceData } from '../src/lib/prices.ts'
 
 const entry = (rarity: string, price: number) => ({ cid: `${rarity}${price}`, rarity, name: '', h: [['2026-01-01', 1], ['2026-02-01', price]] as [string, number][] })
 const data = { updated: '2026-02-01', cards: { 'OP01-120': [entry('SEC', 320), entry('SEC', 220), entry('P-SEC', 3980), entry('P-SEC', 500)], 'ST01-001': [entry('L', 50)] } }
@@ -17,6 +17,12 @@ test('base id uses the cheapest regular printing, latest price', () => {
 test('alt-art id uses the cheapest parallel printing', () => {
   assert.equal(cheapestPrice(data, 'OP01-120_P1'), 500)
   assert.equal(cheapestPrice(data, 'op01-120_p2'), 500)
+})
+
+test('priciest picks the highest latest price of any art', () => {
+  assert.equal(priciest(data, 'OP01-120')?.cid, 'P-SEC3980')
+  assert.equal(priciest(data, 'XX01-001'), undefined)
+  assert.equal(priciest(null, 'OP01-120'), undefined)
 })
 
 test('promo parallel named パラレル with plain rarity counts as parallel', () => {

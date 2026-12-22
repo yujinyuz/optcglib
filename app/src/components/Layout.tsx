@@ -829,7 +829,7 @@ export default function Layout() {
   }
 
   return (
-    <div className="flex-1 flex h-screen overflow-hidden">
+    <div className="flex-1 flex h-screen overflow-clip">
       {/* Overlay backdrop */}
       {sidebarOpen && (
         <div
@@ -1001,8 +1001,8 @@ export default function Layout() {
         {/* Active filter chips */}
         {!hideFilters && <ActiveFilterChips />}
 
-        {/* Scrollable content */}
-        <main className="flex-1 min-w-0 overflow-y-auto">
+        {/* The document scrolls; overflow here or hidden above would break sticky children */}
+        <main className="flex-1 min-w-0">
           <Outlet />
         </main>
 
