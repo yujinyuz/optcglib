@@ -4,7 +4,7 @@ export interface PriceEntry { cid: string; rarity: string; name: string; name_en
 export interface PriceData { updated: string; cards: Record<string, PriceEntry[]> }
 
 // Fetched once and shared by every view; failures just hide prices
-const pricesPromise: Promise<PriceData | null> = fetch('/prices.json')
+export const pricesPromise: Promise<PriceData | null> = fetch('/prices.json')
   .then((r) => (r.ok ? r.json() : null))
   .catch(() => null)
 
@@ -131,3 +131,73 @@ export function priceChanges(data: PriceData): Map<string, PriceChange[]> {
   for (const list of byDate.values()) list.sort((a, b) => Math.abs(b.to - b.from) - Math.abs(a.to - a.from))
   return new Map([...byDate].sort(([a], [b]) => b.localeCompare(a)))
 }
+
+const words = (text: string) => text.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+
+/** Split a search into words only listings know (rarity, "parallel") and the rest, which the card search answers. */
+export function splitPriceSearch(data: PriceData, query: string): { cards: string; listing: string[] } {
+  const rarities = new Set(Object.values(data.cards).flat().map((e) => e.rarity.toLowerCase()))
+  const listing: string[] = []
+  const cards = query.split(/\s+/).filter((raw) => {
+    const word = raw.toLowerCase()
+    if (word !== 'parallel' && !rarities.has(word)) return true
+    listing.push(word)
+    return false
+  })
+  return { cards: cards.join(' ').trim(), listing }
+}
+
+/**
+ * Listings of the cards the card search found (`found`: base ids, null when only listing words were typed)
+ * that fit the listing words, plus listings whose own text has every typed word ("luffy gold"). Highest price first.
+ * Latin words match a listing's text from their start ("nami" isn't "dynamite").
+ */
+export function searchPrices(data: PriceData, query: string, found: Set<string> | null): { baseId: string; entry: PriceEntry }[] {
+  const terms = words(query).split(' ').filter(Boolean).map((t) => (/^[a-z0-9]/.test(t) ? ` ${t}` : t))
+  if (!terms.length) return []
+  const { listing } = splitPriceSearch(data, query)
+  const fits = (e: PriceEntry) => listing.every((w) => {
+    const rarity = e.rarity.toLowerCase()
+    return w === 'parallel' ? isParallel(e) : rarity === w || rarity === `p-${w}`
+  })
+  return Object.entries(data.cards)
+    .flatMap(([baseId, entries]) => entries.map((entry) => ({ baseId, entry })))
+    .filter(({ baseId, entry }) => {
+      if ((!found || found.has(baseId)) && fits(entry)) return true
+      const text = ` ${words(`${baseId} ${entry.rarity} ${entry.name_en ?? ''} ${entry.name}`)}`
+      return terms.every((t) => text.includes(t))
+    })
+    .sort((a, b) => latestPrice(b.entry) - latestPrice(a.entry))
+}
+
+/** A listing at a price, and the one before it if there was one. */
+export interface PriceMove { baseId: string; entry: PriceEntry; from?: number; to: number }
+
+/** Every listing whose price now differs from its first recorded one, and the date recording began. */
+export function changesSinceStart(data: PriceData): { since: string; moves: PriceMove[] } {
+  const all = Object.entries(data.cards).flatMap(([baseId, entries]) => entries.map((entry) => ({ baseId, entry, from: entry.h[0][1], to: latestPrice(entry) })))
+  return {
+    since: all.reduce((min, { entry }) => (entry.h[0][0] < min ? entry.h[0][0] : min), data.updated),
+    moves: all.filter((m) => m.from !== m.to),
+  }
+}
+
+const yenMove = (m: PriceMove) => Math.abs(m.to - (m.from ?? m.to))
+const pctMove = (m: PriceMove) => Math.abs(pct(m.to, m.from))
+export const PRICE_SORTS = {
+  yen: { label: 'Biggest ¥ change', compare: (a, b) => yenMove(b) - yenMove(a) },
+  pct: { label: 'Biggest % change', compare: (a, b) => pctMove(b) - pctMove(a) },
+  high: { label: 'Highest price', compare: (a, b) => b.to - a.to },
+  low: { label: 'Lowest price', compare: (a, b) => a.to - b.to },
+  number: { label: 'Card number', compare: (a, b) => byNumber(a.baseId, b.baseId) },
+} satisfies Record<string, { label: string; compare: (a: PriceMove, b: PriceMove) => number }>
+export type PriceSort = keyof typeof PRICE_SORTS
+
+/** Yen ranges, both ends included. */
+export const PRICE_RANGES = {
+  '0-299': { label: 'Under ¥300', min: 0, max: 299 },
+  '300-999': { label: '¥300 to ¥999', min: 300, max: 999 },
+  '1000-4999': { label: '¥1,000 to ¥4,999', min: 1000, max: 4999 },
+  '5000': { label: '¥5,000 and up', min: 5000, max: Infinity },
+}
+export type PriceRange = keyof typeof PRICE_RANGES

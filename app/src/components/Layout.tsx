@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { searchHint } from '../lib/searchHint'
 import { useAppStore } from '../store'
 import FilterBar from './FilterBar'
 import FilterFAB from './FilterFAB'
@@ -436,7 +437,7 @@ function TopSearchBar() {
       <input
         type="text"
         aria-label="Search cards"
-        placeholder="Card name, ID or effect"
+        placeholder={searchHint}
         value={searchInput}
         onChange={(e) => handleChange(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}

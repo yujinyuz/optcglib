@@ -3,11 +3,13 @@ import { useSearchParams } from 'react-router-dom'
 import { getCardById, getCardVariants, queryCards } from '../db'
 import { getNextArt } from '../lib/art'
 import { useAppStore } from '../store'
-import { artFor, convert, CURRENCIES, formatMoney, latestPrice, parseRate, priciest, printingFor, usePrices, yen, type ArtVariant, type Currency } from '../lib/prices'
+import { artFor, latestPrice, priciest, printingFor, usePrices, yen, type ArtVariant } from '../lib/prices'
+import { useCurrency } from '../lib/useCurrency'
 import { baseOf, changeCount, deckWarnings, exportDeckList, fitGrid, formatDeckList, groupDeck, openDeck, parseDeckList, swapArts, type DeckEntry } from '../lib/deck'
 import { COLOR_HEX, type Card } from '../types'
 import { getExternalImageUrl } from '../utils'
 import CardCard from './CardCard'
+import CurrencyPicker from './CurrencyPicker'
 
 const LEGACY_KEY = 'optcg-deck' // the single deck saved before decks had names
 const DECKS_KEY = 'optcg-decks'
@@ -15,9 +17,6 @@ const ACTIVE_KEY = 'optcg-deck-active'
 const DEFAULT_NAME = 'My deck'
 const VIEW_KEY = 'optcg-deck-view'
 const PRICES_KEY = 'optcg-deck-prices'
-const CURRENCY_KEY = 'optcg-deck-currency'
-const RATES_KEY = 'optcg-deck-rates'
-const ROUND_KEY = 'optcg-deck-round'
 
 const loadDecks = (): Map<string, string> => {
   try {
@@ -27,18 +26,6 @@ const loadDecks = (): Map<string, string> => {
   return new Map([[DEFAULT_NAME, localStorage.getItem(LEGACY_KEY) ?? '']])
 }
 const storeDecks = (decks: Map<string, string>) => localStorage.setItem(DECKS_KEY, JSON.stringify([...decks]))
-
-const loadCurrency = (): Currency => {
-  const saved = localStorage.getItem(CURRENCY_KEY)
-  return saved && Object.hasOwn(CURRENCIES, saved) ? (saved as Currency) : 'JPY'
-}
-const loadRates = (): Partial<Record<Currency, string>> => {
-  try {
-    return JSON.parse(localStorage.getItem(RATES_KEY) ?? '{}') ?? {}
-  } catch {
-    return {}
-  }
-}
 
 const buttonBase = 'inline-flex items-center justify-center gap-1.5 px-3 py-1.5 min-h-11 sm:min-h-9 text-sm font-medium whitespace-nowrap rounded-lg border active:scale-95 transition-all disabled:opacity-40 disabled:pointer-events-none'
 const button = `${buttonBase} border-slate-200 dark:border-[#2e303a] bg-white dark:bg-[#1a1d2e] hover:bg-slate-100 dark:hover:bg-[#25283a]`
@@ -105,14 +92,8 @@ export default function DeckPage() {
 
   const [showPrices, setShowPrices] = useState(() => localStorage.getItem(PRICES_KEY) === '1')
   const prices = usePrices()
-  const [currency, setCurrency] = useState(loadCurrency)
-  const [rates, setRates] = useState(loadRates) // as typed, one per currency
-  const [round, setRound] = useState(() => localStorage.getItem(ROUND_KEY) === '1')
-  const rateText = rates[currency] ?? ''
-  const rate = currency === 'JPY' ? undefined : parseRate(rateText)
-  const toLocal = (amount: number) => (rate ? convert(amount, rate, round) : amount)
-  const format = (amount: number) => formatMoney(amount, rate ? currency : 'JPY')
-  const show = (amount: number) => format(toLocal(amount))
+  const currency = useCurrency()
+  const { rate, toLocal, format, show } = currency
 
   const text = formatDeckList(entries)
   const total = entries.reduce((sum, e) => sum + e.count, 0)
@@ -368,22 +349,6 @@ export default function DeckPage() {
     localStorage.setItem(PRICES_KEY, showPrices ? '0' : '1')
   }
 
-  const pickCurrency = (c: Currency) => {
-    setCurrency(c)
-    localStorage.setItem(CURRENCY_KEY, c)
-  }
-
-  const changeRate = (value: string) => {
-    const next = { ...rates, [currency]: value }
-    setRates(next)
-    localStorage.setItem(RATES_KEY, JSON.stringify(next))
-  }
-
-  const toggleRound = () => {
-    setRound(!round)
-    localStorage.setItem(ROUND_KEY, round ? '0' : '1')
-  }
-
   const tile = (card: Card) => (
     <>
       {showImages && card.img_url ? (
@@ -429,7 +394,7 @@ export default function DeckPage() {
               <span>{format(localDeckPrice)}</span>
             </div>
             <div className="flex justify-between">
-              <span>{rate && `¥1 = ${rate} ${currency} · `}Yuyu-Tei {prices.updated}</span>
+              <span>{rate && `¥1 = ${rate} ${currency.currency} · `}Yuyu-Tei {prices.updated}</span>
               {unpriced > 0 && <span className="text-amber-700 dark:text-amber-300">{unpriced} without price</span>}
             </div>
           </div>
@@ -638,37 +603,7 @@ export default function DeckPage() {
       )}
 
       {showPrices && prices && (
-        <div className="flex flex-wrap items-center gap-2">
-          <select className={field} value={currency} onChange={(e) => pickCurrency(e.target.value as Currency)} aria-label="Currency">
-            {['JPY', ...Object.keys(CURRENCIES)].map((c) => <option key={c}>{c}</option>)}
-          </select>
-          {currency !== 'JPY' && (
-            <>
-              <label className="inline-flex items-center gap-1.5 text-sm text-slate-600 dark:text-[#94a3b8]">
-                Rate ¥1 =
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  autoComplete="off"
-                  list={currency === 'PHP' ? 'php-rates' : undefined}
-                  value={rateText}
-                  onChange={(e) => changeRate(e.target.value)}
-                  onFocus={(e) => e.target.select()}
-                  aria-invalid={rateText.trim() !== '' && !rate}
-                  placeholder={currency === 'PHP' ? '0.4' : 'rate'}
-                  className={`${field} w-20 tabular-nums aria-invalid:border-red-500`}
-                />
-              </label>
-              <datalist id="php-rates">
-                {['0.2', '0.25', '0.3', '0.4'].map((r) => <option key={r} value={r} />)}
-              </datalist>
-              <label className="inline-flex items-center gap-1.5 text-sm text-slate-600 dark:text-[#94a3b8]">
-                <input type="checkbox" checked={round} onChange={toggleRound} />
-                Round off
-              </label>
-            </>
-          )}
-        </div>
+        <CurrencyPicker {...currency} />
       )}
 
       {/* Fixed, so feedback shows wherever the page is scrolled */}
