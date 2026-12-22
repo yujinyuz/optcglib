@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { artFor, convert, formatMoney, latestPrice, parseRate, priceChanges, priciest, printingFor, type PriceData } from '../src/lib/prices.ts'
+import { artFor, changesSinceStart, convert, formatMoney, latestPrice, parseRate, PRICE_SORTS, priceChanges, priciest, printingFor, searchPrices, splitPriceSearch, type PriceData, type PriceMove } from '../src/lib/prices.ts'
 
 const entry = (rarity: string, price: number) => ({ cid: `${rarity}${price}`, rarity, name: '', h: [['2026-01-01', 1], ['2026-02-01', price]] as [string, number][] })
 const data = { updated: '2026-02-01', cards: { 'OP01-120': [entry('SEC', 320), entry('SEC', 220), entry('P-SEC', 3980), entry('P-SEC', 500)], 'ST01-001': [entry('L', 50)] } }
@@ -102,4 +102,48 @@ test('formatMoney shows decimals only when there are any', () => {
   assert.equal(formatMoney(792, 'PHP'), '₱792')
   assert.equal(formatMoney(7.5, 'PHP'), '₱7.50')
   assert.match(formatMoney(7.5, 'IDR'), /7,50$/)
+})
+
+test('searchPrices needs every word, from its start, and puts the highest price first', () => {
+  const p = (cid: string, rarity: string, name_en: string, name: string, price: number) => ({ cid, rarity, name, name_en, h: [['2026-01-01', price]] as [string, number][] })
+  const d = { updated: '', cards: {
+    'OP01-016': [p('a', 'R', 'Nami', 'ナミ', 100), p('b', 'SP', 'Nami (Parallel)', 'ナミ(パラレル)', 900)],
+    'OP01-003': [p('c', 'L', 'Monkey.D.Luffy', 'モンキー・D・ルフィ', 50)],
+    'OP02-001': [p('d', 'C', 'Dynamite', 'ダイナマイト', 10)],
+  } }
+  const found = (q: string, ids: string[] = []) => searchPrices(d, q, new Set(ids)).map((r) => r.entry.cid)
+  assert.deepEqual(found('nami'), ['b', 'a'])
+  assert.deepEqual(found('NAMI sp'), ['b'])
+  assert.deepEqual(found('monkey d luffy'), ['c'])
+  assert.deepEqual(found('op01-016'), ['b', 'a'])
+  assert.deepEqual(found('フィ'), ['c'])
+  assert.deepEqual(found(' - '), [])
+
+  // Cards the home page's search found, narrowed by the listing words
+  assert.deepEqual(found('1c blue', ['OP01-016']), ['b', 'a'])
+  assert.deepEqual(found('1c blue SP', ['OP01-016']), ['b'])
+  assert.deepEqual(found('1c blue parallel', ['OP01-016']), ['b'])
+  assert.deepEqual(splitPriceSearch(d, '1c SP blue'), { cards: '1c blue', listing: ['sp'] })
+  assert.deepEqual(searchPrices(d, 'sp', null).map((r) => r.entry.cid), ['b'])
+})
+
+test('PRICE_SORTS order listings, ones with no earlier price last by change', () => {
+  const m = (baseId: string, to: number, from?: number): PriceMove => ({ baseId, to, from, entry: { cid: '', rarity: '', name: '', h: [] } })
+  const moves = [m('OP10-001', 500), m('OP02-010', 5000, 6000), m('OP02-009', 200, 100)]
+  const order = (sort: keyof typeof PRICE_SORTS) => [...moves].sort(PRICE_SORTS[sort].compare).map((x) => x.baseId)
+  assert.deepEqual(order('yen'), ['OP02-010', 'OP02-009', 'OP10-001'])
+  assert.deepEqual(order('pct'), ['OP02-009', 'OP02-010', 'OP10-001'])
+  assert.deepEqual(order('high'), ['OP02-010', 'OP10-001', 'OP02-009'])
+  assert.deepEqual(order('low'), ['OP02-009', 'OP10-001', 'OP02-010'])
+  assert.deepEqual(order('number'), ['OP02-009', 'OP02-010', 'OP10-001'])
+})
+
+test('changesSinceStart compares the first and latest price, skipping ones back where they began', () => {
+  const p = (cid: string, h: [string, number][]) => ({ cid, rarity: 'R', name: '', h })
+  const { since, moves } = changesSinceStart({ updated: '2026-01-15', cards: {
+    'OP01-001': [p('a', [['2026-01-01', 50], ['2026-01-08', 80], ['2026-01-15', 60]]), p('same', [['2026-01-02', 7]])],
+    'OP01-002': [p('back', [['2026-01-01', 10], ['2026-01-08', 20], ['2026-01-15', 10]])],
+  } })
+  assert.equal(since, '2026-01-01')
+  assert.deepEqual(moves.map((m) => [m.entry.cid, m.from, m.to]), [['a', 50, 60]])
 })

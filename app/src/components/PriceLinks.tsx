@@ -19,8 +19,9 @@ function Sparkline({ points }: { points: number[] }) {
 export function Change({ value }: { value: number }) {
   if (value === 0) return null
   return (
-    <span className={`text-xs font-semibold shrink-0 ${value > 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
-      {value > 0 ? '▲' : '▼'}{Math.abs(value)}%
+    <span className={`text-xs font-semibold shrink-0 ${value > 0 ? 'text-green-700 dark:text-green-400' : 'text-red-700 dark:text-red-400'}`}>
+      <span className="sr-only">{value > 0 ? 'up' : 'down'} </span>
+      <span aria-hidden="true">{value > 0 ? '▲' : '▼'}</span>{Math.abs(value)}%
     </span>
   )
 }

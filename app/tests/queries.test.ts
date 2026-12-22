@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { queryCards } from '../src/lib/queries.ts';
+import { SEARCH_EXAMPLES } from '../src/lib/search.ts';
 import { ALL_RARITIES } from '../src/types.ts';
 
 const require = createRequire(import.meta.url);
@@ -52,4 +53,8 @@ test('filters narrow and paging adds up', () => {
 
 test('every rarity filter finds cards, even rarities only alt arts have', () => {
   for (const r of ALL_RARITIES) assert.ok(find({ rarities: [r] }).total > 0, r);
+});
+
+test('every example search in the search boxes finds cards', () => {
+  for (const s of SEARCH_EXAMPLES) assert.ok(find({ search: s }).total > 0, s);
 });

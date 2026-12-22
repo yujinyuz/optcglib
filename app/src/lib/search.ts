@@ -29,3 +29,6 @@ export function buildFtsQuery(raw: string): string {
     .map((w) => `"${w}*"`)
     .join(' ');
 }
+
+/** Shown as "Try ..." in the search boxes. tests/queries.test.ts checks that each one finds cards. */
+export const SEARCH_EXAMPLES = ['9c luffy green', '5c zoro', '4c nami', 'shanks rush', '7c law', 'sanji blue', '10c kaido', 'ace red', '3c robin', 'yamato yellow', '2c chopper', 'blocker purple'];
