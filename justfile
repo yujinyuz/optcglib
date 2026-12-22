@@ -12,15 +12,15 @@ dev:
 lint:
 	cd app && npm run lint
 
-# Pull latest punk-records, re-seed DB, and copy to app
+# Pull latest punk-records, re-seed DB, and compress it for the app
 seed:
 	cd vendor/punk-records && git pull
 	python3 seed.py --clean
-	cp optcg.db app/public/optcg.db
+	cd app && npm run db
 
-# Copy existing DB to app (after manual re-seed)
+# Compress existing DB for the app (after manual re-seed)
 cpdb:
-	cp optcg.db app/public/optcg.db
+	cd app && npm run db
 
 # Scrape Yuyu-tei prices into app/public/prices.json (all sets, or: just prices op16 st21)
 prices *sets:
