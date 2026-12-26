@@ -14,7 +14,7 @@ export function usePrices() {
   return data
 }
 
-export const yen = new Intl.NumberFormat('ja-JP', { style: 'currency', currency: 'JPY' })
+const yen = new Intl.NumberFormat('ja-JP', { style: 'currency', currency: 'JPY' })
 
 /** Currencies yen can be converted to, with the locale that formats each one. */
 export const CURRENCIES = { PHP: 'en-PH', HKD: 'en-HK', MYR: 'ms-MY', IDR: 'id-ID', SGD: 'en-SG' }
@@ -185,7 +185,7 @@ export function changesSinceStart(data: PriceData): { since: string; moves: Pric
 const yenMove = (m: PriceMove) => Math.abs(m.to - (m.from ?? m.to))
 const pctMove = (m: PriceMove) => Math.abs(pct(m.to, m.from))
 export const PRICE_SORTS = {
-  yen: { label: 'Biggest ¥ change', compare: (a, b) => yenMove(b) - yenMove(a) },
+  yen: { label: 'Biggest price change', compare: (a, b) => yenMove(b) - yenMove(a) },
   pct: { label: 'Biggest % change', compare: (a, b) => pctMove(b) - pctMove(a) },
   high: { label: 'Highest price', compare: (a, b) => b.to - a.to },
   low: { label: 'Lowest price', compare: (a, b) => a.to - b.to },
@@ -195,9 +195,9 @@ export type PriceSort = keyof typeof PRICE_SORTS
 
 /** Yen ranges, both ends included. */
 export const PRICE_RANGES = {
-  '0-299': { label: 'Under ¥300', min: 0, max: 299 },
-  '300-999': { label: '¥300 to ¥999', min: 300, max: 999 },
-  '1000-4999': { label: '¥1,000 to ¥4,999', min: 1000, max: 4999 },
-  '5000': { label: '¥5,000 and up', min: 5000, max: Infinity },
+  '0-299': { min: 0, max: 299 },
+  '300-999': { min: 300, max: 999 },
+  '1000-4999': { min: 1000, max: 4999 },
+  '5000': { min: 5000, max: Infinity },
 }
 export type PriceRange = keyof typeof PRICE_RANGES

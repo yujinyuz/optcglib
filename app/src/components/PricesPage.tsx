@@ -168,6 +168,11 @@ function Prices() {
   const defaultSort: PriceSort = searching ? 'high' : 'yen'
   const sort = (Object.keys(PRICE_SORTS) as PriceSort[]).find((s) => s === params.get('sort')) ?? defaultSort
   const range = (Object.keys(PRICE_RANGES) as PriceRange[]).find((r) => r === params.get('price'))
+  // Converted, 999 would read ₱399.6, so those labels end where the next range starts
+  const rangeLabel = ({ min, max }: { min: number; max: number }) =>
+    min === 0 ? `Under ${currency.show(max + 1)}`
+      : max === Infinity ? `${currency.show(min)} and up`
+        : `${currency.show(min)} to ${currency.show(currency.rate ? max + 1 : max)}`
   const arrange = (moves: PriceMove[]) => moves
     .filter((m) => !range || (m.to >= PRICE_RANGES[range].min && m.to <= PRICE_RANGES[range].max))
     .sort(PRICE_SORTS[sort].compare)
@@ -250,7 +255,7 @@ function Prices() {
         )}
         <select value={range ?? ''} onChange={(e) => setParam('price', e.target.value)} aria-label="Price range" className={`${field} min-w-0 flex-1 sm:flex-none sm:ml-auto`}>
           <option value="">Any price</option>
-          {Object.entries(PRICE_RANGES).map(([key, { label }]) => <option key={key} value={key}>{label}</option>)}
+          {Object.entries(PRICE_RANGES).map(([key, bounds]) => <option key={key} value={key}>{rangeLabel(bounds)}</option>)}
         </select>
         <select value={sort} onChange={(e) => setParam('sort', e.target.value === defaultSort ? '' : e.target.value)} aria-label="Sort by" className={`${field} min-w-0 flex-1 sm:flex-none`}>
           {Object.entries(PRICE_SORTS).map(([key, { label }]) => <option key={key} value={key}>{label}</option>)}

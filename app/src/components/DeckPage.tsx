@@ -3,7 +3,7 @@ import { useLocation, useSearchParams } from 'react-router-dom'
 import { getCardById, getCardVariants, queryCards } from '../db'
 import { getNextArt } from '../lib/art'
 import { useAppStore } from '../store'
-import { artFor, latestPrice, priciest, printingFor, usePrices, yen, type ArtVariant } from '../lib/prices'
+import { artFor, latestPrice, priciest, printingFor, usePrices, type ArtVariant } from '../lib/prices'
 import { useCurrency } from '../lib/useCurrency'
 import { reconcile, useBackClose } from '../lib/backClose'
 import { button, divider, field, menuItem, muted, page, popover, primaryButton, sectionTitle } from '../lib/ui'
@@ -60,7 +60,6 @@ export default function DeckPage() {
     const printing = printingOf(e)
     return printing && latestPrice(printing)
   }
-  const deckPrice = entries.reduce((sum, e) => sum + (priceOf(e) ?? 0) * e.count, 0)
   // Convert per copy, so the card prices shown add up to the total
   const localDeckPrice = entries.reduce((sum, e) => sum + toLocal(priceOf(e) ?? 0) * e.count, 0)
   const unpriced = entries.filter((e) => priceOf(e) === undefined).reduce((sum, e) => sum + e.count, 0)
@@ -499,7 +498,6 @@ export default function DeckPage() {
           {showPrices && prices && entries.length > 0 && (
             <div title="Yuyu-Tei price of the printing selected on each card (best guess unless you pick one)">
               <span className="text-base font-bold tabular-nums text-slate-900 dark:text-white">{format(localDeckPrice)}</span>
-              {rate && <span className="tabular-nums"> ({yen.format(deckPrice)})</span>}
               {unpriced > 0 && <span className="text-amber-700 dark:text-amber-300"> · {unpriced} without price</span>}
               <span className="block text-xs">Yuyu-Tei, {prices.updated}</span>
             </div>
