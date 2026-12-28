@@ -165,11 +165,7 @@ export default function DeckPage() {
     setTimeout(() => setMessage((m) => (m === next ? null : m)), 10000)
   }
 
-  const change = (card: Pick<Card, 'id'> & Partial<Card>, delta: number) => {
-    const id = card.id.toUpperCase()
-    if ('colors' in card) setCards((prev) => ({ ...prev, [id]: card as Card })) // the steppers pass only id and name
-    setEntries((prev) => changeCount(prev, id, delta))
-  }
+  const change = (card: Pick<Card, 'id'>, delta: number) => setEntries((prev) => changeCount(prev, card.id.toUpperCase(), delta))
 
   // The card view adds to whatever deck is on screen
   useEffect(() => {
