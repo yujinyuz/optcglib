@@ -71,6 +71,10 @@ class ScrapePricesTests(unittest.TestCase):
         self.assertEqual(base["h"], [["2026-01-01", 480]])
         self.assertEqual(parallel["h"], [["2026-01-01", 2980], ["2026-01-15", 3500]])
         self.assertEqual(data["updated"], "2026-01-15")
+        cards[0]["price"] = 500
+        scrape_prices.merge(data, cards[:1], "2026-01-22", everything=False)
+        self.assertEqual(base["h"][-1], ["2026-01-22", 500])
+        self.assertEqual(data["updated"], "2026-01-15")
 
     def test_english_name(self) -> None:
         for name, card_name, expected in [

@@ -98,7 +98,8 @@ def parse_set_page(html: str) -> list[dict]:
     return cards
 
 
-def merge(data: dict, scraped: list[dict], today: str) -> dict:
+def merge(data: dict, scraped: list[dict], today: str, everything: bool = True) -> dict:
+    """`everything`: all listings were read. A partial scrape keeps the old "updated" date, which the app shows for every price."""
     cards = data.setdefault("cards", {})
     for s in scraped:
         entries = cards.setdefault(s["base_id"], [])
@@ -109,7 +110,8 @@ def merge(data: dict, scraped: list[dict], today: str) -> dict:
         entry["rarity"], entry["name"] = s["rarity"], s["name"]
         if not entry["h"] or entry["h"][-1][1] != s["price"]:
             entry["h"].append([today, s["price"]])
-    data["updated"] = today
+    if everything or "updated" not in data:
+        data["updated"] = today
     return data
 
 
@@ -210,7 +212,7 @@ def main():
     out = Path(args.out)
     data = json.loads(out.read_text()) if out.exists() else {}
     before = {e["cid"]: e["h"][-1][1] for entries in data.get("cards", {}).values() for e in entries if e["h"]}
-    merge(data, scraped, date.today().isoformat())
+    merge(data, scraped, date.today().isoformat(), everything=complete and not args.sets)
     add_english_names(data, args.db)
 
     new = [s for s in scraped if s["cid"] not in before]
