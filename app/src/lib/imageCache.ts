@@ -25,8 +25,8 @@ export function loadImage(url: string): Promise<boolean> {
 
 /** Remove images that failed to load, or the service worker would keep serving the proxy's error for 180 days. */
 export async function dropFailedImages(urls: string[]): Promise<void> {
-  if (!urls.length || !('caches' in window)) return
-  // The service worker stores a response shortly after serving it, so wait for that write
+  if (!('caches' in window)) return
+  // The service worker stores a response shortly after serving it, so wait for that write (callers with no urls rely on this too)
   await new Promise((resolve) => setTimeout(resolve, 1000))
   const cache = await caches.open('card-images') // cacheName in vite.config.ts
   await Promise.all(urls.map((url) => cache.delete(url)))

@@ -29,6 +29,11 @@ function getWorker(): Worker {
       pending.resolve(data);
     }
   };
+  // The worker script itself failed to load, so no request will ever be answered
+  worker.onerror = () => {
+    for (const { reject } of pendingRequests.values()) reject(new Error('Could not start the card database. Check your connection, then reload the page.'));
+    pendingRequests.clear();
+  };
   return worker;
 }
 

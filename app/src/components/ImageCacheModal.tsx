@@ -70,12 +70,13 @@ export default function ImageCacheModal({ isOpen, onClose }: ImageCacheModalProp
     setProgress(null)
     abortRef.current = false
     const failedUrls: string[] = []
+    let proxyUrls: string[] = []
 
     try {
       const rawUrls = await queryImageUrlsBySets(selectedSets, useAppStore.getState().imageLanguage)
       if (abortRef.current) return
 
-      const proxyUrls = rawUrls.map(getExternalImageUrl)
+      proxyUrls = rawUrls.map(getExternalImageUrl)
       if (!proxyUrls.length) {
         setProgress({ total: 0, done: 0, failed: 0 })
         return
@@ -99,12 +100,14 @@ export default function ImageCacheModal({ isOpen, onClose }: ImageCacheModalProp
       // error during caching
     } finally {
       await dropFailedImages(failedUrls).catch(() => {})
-      setCaching(false)
       const [urls] = await Promise.all([
         cachedImageUrls(),
         refreshSetStatus(),
       ])
       setCacheInfo(urls.size)
+      // An image can load without being stored (no service worker yet, storage full), so count what is really there
+      if (!abortRef.current) setProgress({ total: proxyUrls.length, done: proxyUrls.length, failed: proxyUrls.filter((u) => !urls.has(u)).length })
+      setCaching(false)
     }
   }, [selectedSets, caching, refreshSetStatus])
 
@@ -175,9 +178,9 @@ export default function ImageCacheModal({ isOpen, onClose }: ImageCacheModalProp
               <div className="h-full rounded-full bg-[#2563eb] transition-all duration-200" style={{ width: `${progressPct}%` }} />
             </div>
             <p role="status" className={`text-sm tabular-nums ${muted}`}>
-              {progress.done === progress.total && progress.failed > 0 ? (
+              {!caching && progress.done === progress.total && progress.failed > 0 ? (
                 <span className="text-amber-700 dark:text-amber-300">{progress.total - progress.failed} saved, {progress.failed} failed. Save again to retry.</span>
-              ) : progress.done === progress.total ? (
+              ) : !caching && progress.done === progress.total ? (
                 <span className="text-green-700 dark:text-green-400">All images saved.</span>
               ) : (
                 <>
