@@ -1,5 +1,12 @@
-/* Barlow Semi Condensed loaded via <link> in index.html with display=swap */
 @import "tailwindcss";
+
+/* Bundled, not from Google Fonts: a stylesheet from another site blocks the first paint on a stalled network. Latin only; SIL Open Font License 1.1 */
+@font-face {
+  font-family: 'Barlow Semi Condensed';
+  font-weight: 700;
+  font-display: swap;
+  src: url('./assets/barlow-semi-condensed-700.woff2') format('woff2');
+}
 
 @custom-variant dark (&:where(.dark, .dark *));
 

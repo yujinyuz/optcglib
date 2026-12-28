@@ -36,7 +36,7 @@ Offline-first One Piece TCG card database browser. Vite + React 19 + TypeScript 
 | Dev server | `cd app && npm run dev` | Vite dev server |
 | Re-seed DB | `python3 seed.py --clean` | Creates `optcg.db` at root. English is the primary source; English-Asia fills gaps, Japanese adds translations and images. |
 | Compress DB for app | `cd app && npm run db` | Gzips root `optcg.db` into `app/public/optcg.db.bin`; `dev` and `build` run it first. Do not commit it. |
-| Update prices | `python3 scrape_prices.py [--sets op16]` | Pages through Yuyu-tei's search (600 listings a page, 3s apart, under a minute) into `app/public/prices.json` (committed). A price point is appended only when it changed. The app's `/prices` page searches every listing (the home page's `queryCards` search, plus rarity and "parallel") and lists the changes per scrape date (`?find=`, `?date=`, `?show=up\|down`, `?sort=`, `?price=`; options in `lib/prices.ts`). Starred listings are kept in localStorage `optcg-watchlist`; the currency setting is shared with the deck page (`lib/useCurrency.ts`). `just prices [op16]` also commits the file if it changed. Run locally: Yuyu-tei blocks GitHub runners, so `update-prices.yml` is manual only. |
+| Update prices | `python3 scrape_prices.py [--sets op16]` | Pages through Yuyu-tei's search (600 listings a page, 3s apart, under a minute) into `app/public/prices.json` (committed). A price point is appended only when it changed, and `updated` moves only on a complete scrape of all sets. The app's `/prices` page searches every listing (the home page's `queryCards` search, plus rarity and "parallel") and lists the changes per scrape date (`?find=`, `?date=`, `?show=up\|down`, `?sort=`, `?price=`; options in `lib/prices.ts`). Starred listings are kept in localStorage `optcg-watchlist`; the currency setting is shared with the deck page (`lib/useCurrency.ts`). `just prices [op16]` also commits the file if it changed. Run locally: Yuyu-tei blocks GitHub runners, so `update-prices.yml` is manual only. |
 | Lint | `cd app && npm run lint` | ESLint only. |
 | Test | `cd app && npm test` / `python3 -m unittest discover tests` | `node --test` (no deps): search parsing, deck, prices, and `tests/queries.test.ts` runs the real SQL against root `optcg.db`. unittest for `seed.py` and `scrape_prices.py`. |
 
@@ -106,7 +106,7 @@ User text in `LIKE` patterns is escaped (`ESCAPE '\\'`), so `%` and `_` are lite
 
 - `card_translations` stores `name`, `effect`, `trigger_text`, `types_json` per base card and language (`types_json` is plain UTF-8, not `\u` escapes)
 - Queries use `COALESCE(t.name, c.name)` etc. with a LEFT JOIN when `preferredLanguage='japanese'`; scoped search (name/effect/trigger/type) does the same
-- FTS: each card's `search_text` also holds its translations' text, so unscoped search finds Japanese words
+- FTS: each card's `search_text` also holds its translations' text and types. Japanese has no spaces, so words with Japanese letters are matched with `LIKE` on `search_text`, not `MATCH` (`splitJapanese` in `lib/search.ts`)
 - Image order: `IMAGE_LANGUAGE_ORDER` in `types.ts`
 
 ### PWA constraints
@@ -127,7 +127,7 @@ User text in `LIKE` patterns is escaped (`ESCAPE '\\'`), so `%` and `_` are lite
 | `?rarities=Rare` | `filters.rarities` |
 | `?attributes=Strike` | `filters.attributes` |
 | `?set=OP01` | `filters.setPrefix` |
-| `?costMin=1&costMax=5` | cost range |
+| `?costMin=1&costMax=5` | cost range (never matches leaders: their `cost` is life) |
 | `?powerMin=1000&powerMax=5000` | power range |
 | `?blocks=1,2` | `filters.blocks` |
 

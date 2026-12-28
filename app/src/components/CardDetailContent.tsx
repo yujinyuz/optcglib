@@ -364,6 +364,7 @@ export default function CardDetailContent({
         <div
           className="fixed inset-0 z-[60] bg-black/90 flex items-center justify-center cursor-zoom-out"
           onClick={(e) => { e.stopPropagation(); setZoomed(null) }}
+          onTouchStart={(e) => e.stopPropagation()} // React bubbles it to the card view, where a swipe means next card
         >
           <ImageLoader src={zoomed} alt="Full view" className="max-w-[90vw] max-h-[90dvh] object-contain" />
         </div>,

@@ -22,6 +22,22 @@ test('scoped search reads Japanese name and type text in Japanese mode', () => {
   assert.ok(find({ search: '麦わらの一味', searchScope: ['type'], preferredLanguage: 'japanese' }).total > 50);
 });
 
+test('unscoped search finds Japanese words inside a sentence, and Japanese types', () => {
+  for (const [word, scope] of [['レスト', 'effect'], ['海軍', 'type']] as const) {
+    const scoped = find({ search: word, searchScope: [scope], preferredLanguage: 'japanese' });
+    assert.ok(scoped.total > 200 && find({ search: word }).total >= scoped.total, word);
+  }
+  const mixed = find({ search: 'OP01 ルフィ' });
+  assert.ok(mixed.total > 0 && mixed.total < find({ search: 'ルフィ' }).total);
+});
+
+test('cost searches and filters leave out leaders, whose cost is their life', () => {
+  for (const f of [{ search: '5c' }, { costMin: 5 }, { costMax: 5 }]) {
+    const { cards } = find({ ...f, limit: 5000 }) as unknown as { cards: { category: string }[] };
+    assert.ok(cards.length > 0 && cards.every((c) => c.category !== 'Leader'));
+  }
+});
+
 test('color filter includes Japanese-only promos', () => {
   assert.deepEqual(find({ search: 'P-120', colors: ['Yellow'] }).cards.map((c) => c.id), ['P-120']);
 });

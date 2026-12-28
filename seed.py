@@ -524,7 +524,7 @@ def rebuild_fts_index(conn: sqlite3.Connection):
                COALESCE(c.name, '') || ' ' ||
                COALESCE(c.effect, '') || ' ' ||
                COALESCE(c.trigger_text, '') || ' ' ||
-               COALESCE((SELECT GROUP_CONCAT(t.name || ' ' || t.effect || ' ' || t.trigger_text, ' ')
+               COALESCE((SELECT GROUP_CONCAT(t.name || ' ' || t.effect || ' ' || t.trigger_text || ' ' || t.types_json, ' ')
                          FROM card_translations t
                          WHERE t.card_id = c.id), '') || ' ' ||
                COALESCE((SELECT GROUP_CONCAT(ct.type, ' ')
