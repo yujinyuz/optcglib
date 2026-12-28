@@ -1,6 +1,6 @@
 // All SQL the app runs. Pure functions over a sql.js Database, so tests can call them in Node.
 import type { Database } from 'sql.js';
-import { buildFtsQuery, parseCostFromSearch } from './search.ts';
+import { buildFtsQuery, parseCostFromSearch, splitJapanese } from './search.ts';
 import { IMAGE_LANGUAGE_ORDER } from '../types.ts';
 
 export type QueryCardsFilters = {
@@ -99,6 +99,8 @@ class QueryBuilder {
 
 const JP_TRANSLATION_JOIN = "card_translations t ON c.base_id = t.card_id AND t.language = 'japanese'";
 
+const NOT_LEADER = "c.category != 'Leader'"; // a leader's cost column holds its life
+
 function buildCardColumns(preferredLanguage?: 'english' | 'japanese'): string {
   if (preferredLanguage === 'japanese') {
     return `c.id, c.base_id, COALESCE(t.name, c.name), c.rarity, c.category, c.cost, c.power, c.counter,
@@ -130,23 +132,25 @@ export function queryCards(db: Database, filters: QueryCardsFilters): { cards: u
     const scopes = filters.searchScope;
     const parsed = parseCostFromSearch(raw);
     if (parsed.cost != null) {
-      q.where('c.cost = ?', parsed.cost);
+      q.where(`c.cost = ? AND ${NOT_LEADER}`, parsed.cost);
       raw = parsed.search;
     }
 
     // Contains-match where % and _ typed by the user are literal (paired with ESCAPE '\\')
-    const like = `%${raw.replace(/[\\%_]/g, '\\$&')}%`;
-    const ftsQuery = buildFtsQuery(raw);
-    if (ftsQuery && (!scopes || scopes.length === 0)) {
-      q.withCte(
+    const contains = (text: string) => `%${text.replace(/[\\%_]/g, '\\$&')}%`;
+    const like = contains(raw);
+    if (!scopes?.length) {
+      const { japanese, rest } = splitJapanese(raw);
+      for (const word of japanese) q.where(`c.id IN (SELECT card_id FROM cards_fts WHERE search_text LIKE ? ESCAPE '\\')`, contains(word));
+      const ftsQuery = buildFtsQuery(rest);
+      if (ftsQuery) q.withCte(
         '_search_ids',
         `SELECT card_id as id FROM cards_fts WHERE search_text MATCH ? UNION SELECT id FROM cards WHERE id LIKE ? ESCAPE '\\' OR base_id LIKE ? ESCAPE '\\'`,
         ftsQuery,
-        like,
-        like
-      );
-      q.join('_search_ids _s ON c.id = _s.id');
-    } else if (raw && scopes && scopes.length > 0) {
+        contains(rest),
+        contains(rest)
+      ).join('_search_ids _s ON c.id = _s.id');
+    } else if (raw) {
       const colClauses: string[] = [];
       const colParams: string[] = [];
       for (const s of scopes) {
@@ -197,8 +201,8 @@ export function queryCards(db: Database, filters: QueryCardsFilters): { cards: u
     }
   }
 
-  if (filters.costMin != null) q.where('c.cost >= ?', filters.costMin);
-  if (filters.costMax != null) q.where('c.cost <= ?', filters.costMax);
+  if (filters.costMin != null) q.where(`c.cost >= ? AND ${NOT_LEADER}`, filters.costMin);
+  if (filters.costMax != null) q.where(`c.cost <= ? AND ${NOT_LEADER}`, filters.costMax);
   if (filters.powerMin != null) q.where('c.power >= ?', filters.powerMin);
   if (filters.powerMax != null) q.where('c.power <= ?', filters.powerMax);
   if (filters.counterMin != null) q.where('c.counter >= ?', filters.counterMin);

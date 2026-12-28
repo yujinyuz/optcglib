@@ -106,7 +106,7 @@ User text in `LIKE` patterns is escaped (`ESCAPE '\\'`), so `%` and `_` are lite
 
 - `card_translations` stores `name`, `effect`, `trigger_text`, `types_json` per base card and language (`types_json` is plain UTF-8, not `\u` escapes)
 - Queries use `COALESCE(t.name, c.name)` etc. with a LEFT JOIN when `preferredLanguage='japanese'`; scoped search (name/effect/trigger/type) does the same
-- FTS: each card's `search_text` also holds its translations' text, so unscoped search finds Japanese words
+- FTS: each card's `search_text` also holds its translations' text and types. Japanese has no spaces, so words with Japanese letters are matched with `LIKE` on `search_text`, not `MATCH` (`splitJapanese` in `lib/search.ts`)
 - Image order: `IMAGE_LANGUAGE_ORDER` in `types.ts`
 
 ### PWA constraints
@@ -127,7 +127,7 @@ User text in `LIKE` patterns is escaped (`ESCAPE '\\'`), so `%` and `_` are lite
 | `?rarities=Rare` | `filters.rarities` |
 | `?attributes=Strike` | `filters.attributes` |
 | `?set=OP01` | `filters.setPrefix` |
-| `?costMin=1&costMax=5` | cost range |
+| `?costMin=1&costMax=5` | cost range (never matches leaders: their `cost` is life) |
 | `?powerMin=1000&powerMax=5000` | power range |
 | `?blocks=1,2` | `filters.blocks` |
 

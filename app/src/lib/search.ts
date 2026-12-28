@@ -30,5 +30,12 @@ export function buildFtsQuery(raw: string): string {
     .join(' ');
 }
 
+/** Japanese has no spaces, so the FTS index misses words inside a sentence; those words need a contains-match instead. */
+export function splitJapanese(raw: string): { japanese: string[]; rest: string } {
+  const words = raw.split(/\s+/);
+  const isJapanese = (w: string) => /[\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Han}]/u.test(w);
+  return { japanese: words.filter(isJapanese), rest: words.filter((w) => !isJapanese(w)).join(' ') };
+}
+
 /** Shown as "Try ..." in the search boxes. tests/queries.test.ts checks that each one finds cards. */
 export const SEARCH_EXAMPLES = ['9c luffy green', '5c zoro', '4c nami', 'shanks rush', '7c law', 'sanji blue', '10c kaido', 'ace red', '3c robin', 'yamato yellow', '2c chopper', 'blocker purple'];
