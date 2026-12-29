@@ -46,7 +46,16 @@ function PriceRows({ baseId }: { baseId: string }) {
           const row = (
             <>
               <span className="text-xs font-semibold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-[#25283a] text-slate-600 dark:text-[#94a3b8] shrink-0">{e.rarity}</span>
-              <span className="truncate text-slate-600 dark:text-[#94a3b8] text-xs min-w-0 flex-1">{e.name_en ?? e.name}</span>
+              <span className="truncate text-slate-600 dark:text-[#94a3b8] text-xs min-w-0 flex-1">
+                <a
+                  href={`https://yuyu-tei.jp/sell/opc/card/${e.cid}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-[#2563eb] dark:hover:text-[#60a5fa] hover:underline focus-visible:underline"
+                >
+                  {e.name_en ?? e.name}
+                </a>
+              </span>
               <Sparkline points={prices} />
               <Change value={change} />
               <span className="font-semibold tabular-nums text-slate-900 dark:text-white shrink-0">{show(last)}</span>
