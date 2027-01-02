@@ -40,10 +40,10 @@ function filtersToParams(filters: CardFilters): URLSearchParams {
   return p;
 }
 
-function safeNum(val: string | null): number | undefined {
-  if (!val) return undefined;
+function safeNum(val: string | null): number | null {
+  if (!val) return null;
   const n = Number(val);
-  return Number.isNaN(n) ? undefined : n;
+  return Number.isNaN(n) ? null : n;
 }
 
 function paramsToFilters(params: URLSearchParams): Partial<CardFilters> {
@@ -155,7 +155,6 @@ interface AppState {
   isSlowConnection: boolean;
   slowConnectionOverride: boolean;
   showSlowToast: boolean;
-  offlineReady: boolean;
   showOfflineToast: boolean;
   searching: boolean;
   searchLoading: boolean;
@@ -207,7 +206,6 @@ export const useAppStore = create<AppState>((set, get) => ({
   isSlowConnection: false,
   slowConnectionOverride: false,
   showSlowToast: false,
-  offlineReady: false,
   showOfflineToast: false,
   searching: true, // until init's first search
   searchLoading: true,
@@ -274,6 +272,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       const { cards: moreCards, total } = await queryCards(
         buildQueryParams(filters, limit, newOffset, preferredLanguage, imageLanguage)
       );
+      if (get().offset !== newOffset) return; // a new search started meanwhile; these belong to the old one
       set({
         cards: [...cards, ...moreCards],
         totalCards: total,
@@ -327,8 +326,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   setSlowConnection: (slow) => {
     if (!slow) {
       set({ isSlowConnection: false, slowConnectionOverride: false, showSlowToast: false });
-    } else {
-      set({ isSlowConnection: slow, showSlowToast: slow });
+    } else if (!get().isSlowConnection) { // the browser reports every small change; say it once
+      set({ isSlowConnection: true, showSlowToast: get().loadExternalImages });
     }
   },
   setSlowConnectionOverride: (override) => {
@@ -339,7 +338,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   setOfflineReady: (ready) => {
-    set({ offlineReady: ready, showOfflineToast: ready });
+    set({ showOfflineToast: ready });
   },
 
   dismissOfflineToast: () => {

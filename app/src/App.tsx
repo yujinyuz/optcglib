@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { BrowserRouter, Navigate, Routes, Route } from 'react-router-dom'
 import { useRegisterSW } from 'virtual:pwa-register/react'
 import { useAppStore } from './store'
 import Layout from './components/Layout'
@@ -9,6 +9,7 @@ import DeckPage from './components/DeckPage'
 import PricesPage from './components/PricesPage'
 import CardModal from './components/CardModal'
 import UpdateBanner from './components/UpdateBanner'
+import { ErrorScreen } from './components/ErrorBoundary'
 import { Icon, Toast } from './components/ui'
 
 // Console easter egg for curious developers
@@ -109,12 +110,9 @@ function App() {
 
   if (error) {
     return (
-      <div className="min-h-screen bg-slate-50 dark:bg-[#0f1117] flex items-center justify-center px-4">
-        <div className="bg-white dark:bg-[#1a1d2e] border border-slate-200 dark:border-[#2e303a] rounded-2xl p-6 max-w-md w-full">
-          <div className="text-red-700 dark:text-red-400 font-bold mb-2">Failed to load</div>
-          <div className="text-slate-600 dark:text-[#94a3b8] text-sm">{error}</div>
-        </div>
-      </div>
+      <ErrorScreen title="Couldn’t load the card database" detail={error}>
+        Check your connection, then reload. It works offline after the first download.
+      </ErrorScreen>
     )
   }
 
@@ -129,6 +127,7 @@ function App() {
             <Route path="/card/:id" element={<CardDetail />} />
             <Route path="/deck" element={<DeckPage />} />
             <Route path="/prices" element={<PricesPage />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>
         {selectedCard && (

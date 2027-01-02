@@ -1,14 +1,7 @@
 import { muted, sectionTitle } from '../lib/ui'
-import { COLOR_HEX } from '../types'
+import { CATEGORY_TEXT, COLOR_HEX } from '../types'
+import { getAttributeColor, getAttributeIcon, getTextColorForBg } from '../utils'
 import { Modal, Steps } from './ui'
-
-const FEATURES = [
-  ['Offline', 'The card database (about 2.5MB) downloads to your device on your first visit. After that, search and filters work without a connection.'],
-  ['Language', 'Switch card names and effect text between English and Japanese.'],
-  ['Theme', 'Switch between light and dark. Your choice is saved for next time.'],
-  ['Card images', 'Turn card images on or off. They turn off by themselves on a slow network, but you can load them anyway.'],
-  ['Install app', 'Add OPTCG Lib to your home screen and open it like any other app.'],
-]
 
 export default function HelpModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
   return (
@@ -82,7 +75,7 @@ export default function HelpModal({ isOpen, onClose }: { isOpen: boolean; onClos
           {/* Leader crown */}
           <SymbolRow label="Leader">
             <div className="flex items-center gap-2">
-              <span className="text-[10px] font-medium tracking-[0.3em] uppercase" style={{ color: '#f59e0b' }}>
+              <span className={`text-[10px] font-medium tracking-[0.3em] uppercase ${CATEGORY_TEXT.Leader}`}>
                 <svg className="w-3 h-3 inline-block mr-0.5 -mt-0.5" fill="currentColor" viewBox="0 0 24 24">
                   <path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm2-2h10v2H7v-2z" />
                 </svg>
@@ -95,7 +88,7 @@ export default function HelpModal({ isOpen, onClose }: { isOpen: boolean; onClos
           {/* DON!! */}
           <SymbolRow label="DON!!">
             <div className="flex items-center gap-2">
-              <span className="text-[10px] font-medium tracking-[0.3em] uppercase" style={{ color: '#ec4899' }}>DON!!</span>
+              <span className={`text-[10px] font-medium tracking-[0.3em] uppercase ${CATEGORY_TEXT.Don}`}>DON!!</span>
               <span className="text-xs">Resource cards used to pay costs</span>
             </div>
           </SymbolRow>
@@ -116,17 +109,17 @@ export default function HelpModal({ isOpen, onClose }: { isOpen: boolean; onClos
           <SymbolRow label="Bottom banner">
             <div className="flex flex-col gap-2">
               <div className="flex items-center gap-2">
-                <span className="px-1 rounded font-bold bg-amber-500 text-white text-[10px]">L</span>
+                <span className="px-1 rounded font-bold bg-amber-500 text-slate-900 text-[10px]">L</span>
                 <span className="text-xs">Leader rarity</span>
               </div>
               <div className="flex items-center gap-1.5 flex-wrap">
                 {(['C', 'UC', 'R', 'SR', 'SEC', 'SP', 'TR', 'P'] as const).map((r) => (
-                  <span key={r} className="px-1 rounded bg-white/20 text-[10px] font-bold text-white dark:text-white border border-white/10" style={{ backgroundColor: 'rgba(100,116,139,0.35)' }}>{r}</span>
+                  <span key={r} className="px-1 rounded bg-slate-700 text-[10px] font-bold text-white">{r}</span>
                 ))}
                 <span className="text-xs ml-1">Rarity abbreviations</span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-white/20 text-[10px] font-bold text-white dark:text-white border border-white/10" style={{ backgroundColor: 'rgba(100,116,139,0.35)' }}>2</span>
+                <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-slate-700 text-[10px] font-bold text-white">2</span>
                 <span className="text-xs">Block number</span>
               </div>
               <div className="flex items-center gap-2">
@@ -138,16 +131,6 @@ export default function HelpModal({ isOpen, onClose }: { isOpen: boolean; onClos
           </div>
         </HelpSection>
 
-        <HelpSection title="Settings and features">
-          <dl className="space-y-3">
-            {FEATURES.map(([name, text]) => (
-              <div key={name}>
-                <dt className="font-semibold text-slate-900 dark:text-white">{name}</dt>
-                <dd>{text}</dd>
-              </div>
-            ))}
-          </dl>
-        </HelpSection>
       </div>
     </Modal>
   )
@@ -176,25 +159,15 @@ function SymbolRow({ label, children }: { label: string; children: React.ReactNo
   )
 }
 
-const ATTR_MAP: Record<string, { kanji: string; color: string }> = {
-  Strike: { kanji: '打', color: '#eab308' },
-  Slash: { kanji: '斬', color: '#3b82f6' },
-  Ranged: { kanji: '射', color: '#e74c3c' },
-  Wisdom: { kanji: '知', color: '#22c55e' },
-  Special: { kanji: '特', color: '#a855f7' },
-}
-
 function AttributeBadge({ attr }: { attr: string }) {
-  const info = ATTR_MAP[attr]
-  if (!info) return null
-  const textColor = ['#eab308', '#22c55e'].includes(info.color) ? 'text-[#1a1a2e]' : 'text-white'
+  const color = getAttributeColor(attr)
   return (
     <span
-      className={`inline-flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-bold ${textColor}`}
-      style={{ backgroundColor: info.color }}
+      className={`inline-flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-bold ${getTextColorForBg(color)}`}
+      style={{ backgroundColor: color }}
       title={attr}
     >
-      {info.kanji}
+      {getAttributeIcon(attr)}
     </span>
   )
 }

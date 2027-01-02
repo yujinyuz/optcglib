@@ -31,7 +31,7 @@ function getWorker(): Worker {
   };
   // The worker script itself failed to load, so no request will ever be answered
   worker.onerror = () => {
-    for (const { reject } of pendingRequests.values()) reject(new Error('Could not start the card database. Check your connection, then reload the page.'));
+    for (const { reject } of pendingRequests.values()) reject(new Error('The database worker did not start'));
     pendingRequests.clear();
   };
   return worker;

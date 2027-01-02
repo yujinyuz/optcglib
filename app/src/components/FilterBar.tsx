@@ -111,45 +111,36 @@ function DualRangeSlider({
     if (val >= (min ?? absoluteMin)) onMaxChange(val === absoluteMax ? null : val)
   }
 
-  const displayValue = (v: number | null, fallback: number) => {
-    const val = v ?? fallback
-    return step >= 1000 ? `${val / 1000}k` : String(val)
-  }
-
   return (
     <div className="space-y-2">
-      <div className="flex items-center gap-2">
-        <span className="text-xs text-slate-600 dark:text-[#94a3b8] w-6 text-right shrink-0">{displayValue(null, absoluteMin)}</span>
-        <div className="relative h-5 flex-1 flex items-center">
-          <div className="absolute inset-x-0 h-1 rounded-full bg-slate-200 dark:bg-[#2e303a]" />
-          <div
-            className="absolute h-1 rounded-full bg-[#2563eb] dark:bg-[#60a5fa]"
-            style={{ left: `${Math.min(pctLow, pctHigh)}%`, right: `${100 - Math.max(pctLow, pctHigh)}%` }}
-          />
-          <input
-            type="range"
-            min={absoluteMin}
-            max={absoluteMax}
-            step={step}
-            value={low}
-            onChange={handleMinChange}
-            aria-label={`${label} min`}
-            className="absolute inset-0 w-full appearance-none bg-transparent pointer-events-none [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:w-5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-[#3b82f6] [&::-webkit-slider-thumb]:shadow-md [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:cursor-grab [&::-webkit-slider-thumb]:active:cursor-grabbing [&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:h-5 [&::-moz-range-thumb]:w-5 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-white [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-[#3b82f6] [&::-moz-range-thumb]:shadow-md [&::-moz-range-thumb]:appearance-none [&::-moz-range-thumb]:cursor-grab"
-            style={{ zIndex: low === high ? 2 : 1 }}
-          />
-          <input
-            type="range"
-            min={absoluteMin}
-            max={absoluteMax}
-            step={step}
-            value={high}
-            onChange={handleMaxChange}
-            aria-label={`${label} max`}
-            className="absolute inset-0 w-full appearance-none bg-transparent pointer-events-none [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:w-5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-[#3b82f6] [&::-webkit-slider-thumb]:shadow-md [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:cursor-grab [&::-webkit-slider-thumb]:active:cursor-grabbing [&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:h-5 [&::-moz-range-thumb]:w-5 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-white [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-[#3b82f6] [&::-moz-range-thumb]:shadow-md [&::-moz-range-thumb]:appearance-none [&::-moz-range-thumb]:cursor-grab"
-            style={{ zIndex: low === high ? 1 : 2 }}
-          />
-        </div>
-        <span className="text-xs text-slate-600 dark:text-[#94a3b8] w-6 shrink-0">{displayValue(null, absoluteMax)}</span>
+      <div className="relative h-5 flex items-center">
+        <div className="absolute inset-x-0 h-1 rounded-full bg-slate-200 dark:bg-[#2e303a]" />
+        <div
+          className="absolute h-1 rounded-full bg-[#2563eb] dark:bg-[#60a5fa]"
+          style={{ left: `${Math.min(pctLow, pctHigh)}%`, right: `${100 - Math.max(pctLow, pctHigh)}%` }}
+        />
+        <input
+          type="range"
+          min={absoluteMin}
+          max={absoluteMax}
+          step={step}
+          value={low}
+          onChange={handleMinChange}
+          aria-label={`${label} min`}
+          className="absolute inset-0 w-full appearance-none bg-transparent pointer-events-none [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:w-5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-[#3b82f6] [&::-webkit-slider-thumb]:shadow-md [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:cursor-grab [&::-webkit-slider-thumb]:active:cursor-grabbing [&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:h-5 [&::-moz-range-thumb]:w-5 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-white [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-[#3b82f6] [&::-moz-range-thumb]:shadow-md [&::-moz-range-thumb]:appearance-none [&::-moz-range-thumb]:cursor-grab"
+          style={{ zIndex: low === high ? 2 : 1 }}
+        />
+        <input
+          type="range"
+          min={absoluteMin}
+          max={absoluteMax}
+          step={step}
+          value={high}
+          onChange={handleMaxChange}
+          aria-label={`${label} max`}
+          className="absolute inset-0 w-full appearance-none bg-transparent pointer-events-none [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:w-5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-[#3b82f6] [&::-webkit-slider-thumb]:shadow-md [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:cursor-grab [&::-webkit-slider-thumb]:active:cursor-grabbing [&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:h-5 [&::-moz-range-thumb]:w-5 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-white [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-[#3b82f6] [&::-moz-range-thumb]:shadow-md [&::-moz-range-thumb]:appearance-none [&::-moz-range-thumb]:cursor-grab"
+          style={{ zIndex: low === high ? 1 : 2 }}
+        />
       </div>
       <div className="flex items-center gap-1.5">
         <input
@@ -168,7 +159,7 @@ function DualRangeSlider({
           inputMode="numeric"
           step={step}
           aria-label={`${label} max`}
-          placeholder={String(step >= 1000 ? `${absoluteMax / 1000}k` : absoluteMax)}
+          placeholder={String(absoluteMax)}
           value={max ?? ''}
           onChange={(e) => onMaxChange(e.target.value === '' ? null : Number(e.target.value))}
           className={`${field} w-20 text-center`}

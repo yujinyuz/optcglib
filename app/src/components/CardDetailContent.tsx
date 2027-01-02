@@ -19,7 +19,6 @@ interface CardDetailContentProps {
   cardPacks: { packId: string; label: string; rawTitle: string }[]
   showImages: boolean
   search: string
-  preferredLanguage: string
 }
 
 interface CardImageGalleryProps {
@@ -44,12 +43,15 @@ function CardImageGallery({ variants, selectedImgUrl, onAltImageClick }: CardIma
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 {images.map((img) => (
                   <div key={img.imgUrl} className="flex flex-col items-center gap-1">
-                    <ImageLoader
-                      src={getExternalImageUrl(img.imgUrl)}
-                      alt=""
-                      className={`w-full aspect-[5/7] rounded-lg shadow-md cursor-pointer ${img.imgUrl === selectedImgUrl ? 'ring-2 ring-[#2563eb] dark:ring-[#60a5fa]' : ''}`}
+                    <button
+                      type="button"
+                      aria-label={`Show ${label} art${img.packName ? `, ${img.packName}` : ''}${img.variantSuffix ?? ''}`}
+                      aria-pressed={img.imgUrl === selectedImgUrl}
                       onClick={() => onAltImageClick(img.imgUrl)}
-                    />
+                      className="w-full rounded-lg shadow-md cursor-pointer aria-pressed:ring-2 ring-[#2563eb] dark:ring-[#60a5fa]"
+                    >
+                      <ImageLoader src={getExternalImageUrl(img.imgUrl)} alt="" className="w-full aspect-[5/7] rounded-lg" />
+                    </button>
                     <a
                       href={img.imgUrl}
                       target="_blank"
@@ -141,7 +143,10 @@ export default function CardDetailContent({
     return () => window.removeEventListener('keydown', onKey, true)
   }, [zoomed])
 
-  const hasCounter = (!showImages || !mainUrl) && card.counter !== null
+  // Art that can't load (offline, not saved) leaves the stats to the text view, like the grid tiles
+  const [failedUrl, setFailedUrl] = useState<string | null>(null)
+  const showArt = showImages && mainUrl && mainUrl !== failedUrl
+  const hasCounter = !showArt && card.counter !== null
   const px = hasCounter ? 'pl-6 pr-3 sm:pl-7 sm:pr-4' : 'px-3 sm:px-4'
 
   const primaryColor = card.colors[0] ? COLOR_HEX[card.colors[0]] : '#64748b'
@@ -158,7 +163,7 @@ export default function CardDetailContent({
       {/* Card profile */}
       <div className="relative overflow-hidden rounded-xl bg-white dark:bg-[#1a1d2e]">
         {/* Vertical counter strip — left edge */}
-        {(!showImages || !mainUrl) && card.counter !== null && (
+        {!showArt && card.counter !== null && (
           <div className="absolute left-0 top-1/2 -translate-y-1/2 z-10 flex items-center justify-center bg-slate-900 dark:bg-black w-4 py-3 rounded-r shadow-md">
             <span
               className="text-[10px] font-bold text-white tracking-wider leading-tight"
@@ -170,7 +175,7 @@ export default function CardDetailContent({
         )}
 
         {/* Top strip: Cost | Power | Attribute */}
-        {(!showImages || !mainUrl) && (
+        {!showArt && (
           <div
             className={`flex items-center justify-between ${px} pt-4 pb-2`}
             style={{ background: card.colors.length > 1 ? `linear-gradient(to right, ${card.colors.map(c => COLOR_HEX[c] || '#64748b').map(h => `${h}18`).join(', ')})` : `${primaryColor}18` }}
@@ -210,16 +215,18 @@ export default function CardDetailContent({
         )}
 
         {/* Card image */}
-        {showImages && mainUrl ? (
+        {showArt ? (
           <div ref={mainImageRef} className="flex items-center justify-center py-2">
             <div className="relative w-full max-w-xs aspect-[5/7] rounded-lg overflow-hidden bg-slate-100 dark:bg-[#1a1d2e] shadow-md">
-              <ImageLoader
-                key={mainUrl}
-                src={getExternalImageUrl(mainUrl)}
-                alt={card.name}
-                className="absolute inset-0 w-full h-full object-contain cursor-zoom-in"
-                onClick={() => setZoomed(getExternalImageUrl(mainUrl))}
-              />
+              <button type="button" aria-label={`Zoom ${card.name}`} className="absolute inset-0 cursor-zoom-in focus-visible:-outline-offset-2" onClick={() => setZoomed(getExternalImageUrl(mainUrl))}>
+                <ImageLoader
+                  key={mainUrl}
+                  src={getExternalImageUrl(mainUrl)}
+                  alt=""
+                  className="absolute inset-0 w-full h-full object-contain"
+                  onError={() => setFailedUrl(mainUrl)}
+                />
+              </button>
             </div>
           </div>
         ) : mainUrl && (
@@ -281,7 +288,7 @@ export default function CardDetailContent({
           )}
 
           {/* Attributes — text labels below types (no-image mode) */}
-          {(!showImages || !mainUrl) && card.attributes.length > 0 && (
+          {!showArt && card.attributes.length > 0 && (
             <div className="mt-0.5 text-sm text-center truncate text-slate-600 dark:text-[#94a3b8]">{card.attributes.join(' / ')}</div>
           )}
 

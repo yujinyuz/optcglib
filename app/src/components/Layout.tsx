@@ -10,6 +10,7 @@ import HelpModal from './HelpModal'
 
 import { prefersReducedMotion } from '../lib/spring'
 import { useBackClose } from '../lib/backClose'
+import { useDialogFocus } from '../lib/dialogFocus'
 import {
   clearInstallPrompt,
   getInstallPrompt,
@@ -206,7 +207,10 @@ function TopSearchBar() {
 
   const [focused, setFocused] = useState(false)
   const [recent, setRecent] = useState<string[]>(() => {
-    try { return JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]') } catch { return [] }
+    try {
+      const saved = JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]')
+      return Array.isArray(saved) ? saved : []
+    } catch { return [] }
   })
   // Saved on blur (Enter blurs too), so half-typed debounce states don't pile up
   const saveRecent = (term: string) => {
@@ -314,15 +318,7 @@ function ActiveFilterChips() {
   const currentChips = useMemo(() => {
     const chips: { key: string; label: string; onRemove: () => void }[] = []
 
-    if (filters.search) {
-      chips.push({
-        key: 'search',
-        label: `"${filters.search}"`,
-        onRemove: () => { setFilters({ search: '' }); useAppStore.getState().setSearchInput('') },
-      })
-    }
-
-    // Colors and categories have no chip: their pills are always on screen (QuickFilters or the docked panel)
+    // No chip for what is always on screen: the search box, and the color and category pills (QuickFilters or the docked panel)
 
     filters.rarities.forEach((r) => chips.push({
       key: `rarity-${r}`,
@@ -386,7 +382,7 @@ function ActiveFilterChips() {
           </button>
         ))}
         {activeFilterCount > 1 && (
-          <button type="button" onClick={resetFilters} className={`${textButton} shrink-0`}>Clear all</button>
+          <button type="button" onClick={resetFilters} className={`${textButton} shrink-0 lg:hidden`}>Clear all</button>
         )}
       </div>
     </div>
@@ -469,6 +465,8 @@ export default function Layout() {
   const dragOffsetRef = useRef(0)
   const reducedMotion = prefersReducedMotion()
   const dragStartRef = useRef<number | null>(null)
+  const sidebarRef = useRef<HTMLElement>(null)
+  const duration = reducedMotion ? 100 : 200
 
   // ── Install prompt lifecycle ──────────────────────────────────
   useEffect(() => subscribeInstallPrompt(setDeferredPrompt), [])
@@ -496,13 +494,30 @@ export default function Layout() {
   }, [deferredPrompt, showInstalled])
 
   // ── Sidebar events ────────────────────────────────────────────
-  useEffect(() => {
-    const handleClose = () => { setSidebarClosing(true); setTimeout(() => { setSidebarOpen(false); setSidebarClosing(false) }, reducedMotion ? 100 : 200) }
-    window.addEventListener('optcg-close-sidebar', handleClose)
-    return () => window.removeEventListener('optcg-close-sidebar', handleClose)
-  }, [reducedMotion])
+  const closeSidebar = useCallback(() => {
+    setSidebarClosing(true)
+    setTimeout(() => {
+      setSidebarOpen(false)
+      setSidebarClosing(false)
+      setDragOffset(0)
+      dragOffsetRef.current = 0
+    }, duration)
+  }, [duration])
 
-  useBackClose(sidebarOpen && !sidebarClosing, () => window.dispatchEvent(new CustomEvent('optcg-close-sidebar')))
+  useEffect(() => {
+    window.addEventListener('optcg-close-sidebar', closeSidebar)
+    return () => window.removeEventListener('optcg-close-sidebar', closeSidebar)
+  }, [closeSidebar])
+
+  useBackClose(sidebarOpen && !sidebarClosing, closeSidebar)
+  useDialogFocus(sidebarRef, sidebarOpen)
+
+  useEffect(() => {
+    if (!sidebarOpen) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeSidebar() }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [sidebarOpen, closeSidebar])
 
   // ── Page switches ─────────────────────────────────────────────
   // The card list keeps its place while its filters stay the same; other pages start at the top
@@ -534,7 +549,6 @@ export default function Layout() {
     }
   }, [sidebarOpen])
 
-  const duration = reducedMotion ? 100 : 200
   const dismissThreshold = 80
   const activeFilterCount = getActiveFilterCount(filters)
 
@@ -558,8 +572,7 @@ export default function Layout() {
     if (dragStartRef.current === null) return
     setIsDragging(false)
     if (dragOffsetRef.current >= dismissThreshold) {
-      setSidebarClosing(true)
-      setTimeout(() => { setSidebarOpen(false); setSidebarClosing(false); setDragOffset(0); dragOffsetRef.current = 0 }, duration)
+      closeSidebar()
     } else {
       setDragOffset(0)
       dragOffsetRef.current = 0
@@ -573,7 +586,7 @@ export default function Layout() {
       {sidebarOpen && (
         <div
           className={`fixed inset-0 z-30 bg-black/40 ${docked ? 'lg:hidden' : ''}`}
-          onClick={() => { setSidebarClosing(true); setTimeout(() => { setSidebarOpen(false); setSidebarClosing(false) }, duration) }}
+          onClick={closeSidebar}
           style={{ animation: `${sidebarClosing ? 'modalOverlayOut' : 'modalOverlayIn'} ${duration}ms var(--ease-out-quart) forwards` }}
         />
       )}
@@ -634,7 +647,12 @@ export default function Layout() {
         <div className="flex-1 flex min-w-0">
         {/* Filter panel: bottom sheet on mobile, right drawer on tablets, docked beside the grid from lg up */}
         <aside
-          className={`fixed z-30 bg-white dark:bg-[#1a1d2e] border-t sm:border-t-0 sm:border-l border-slate-200 dark:border-[#2e303a] overflow-y-auto overscroll-y-none shadow-xl inset-x-0 bottom-0 sm:inset-y-0 sm:inset-x-auto sm:top-0 sm:right-0 sm:bottom-0 sm:w-80 sm:h-screen rounded-t-2xl sm:rounded-none max-h-[70vh] sm:max-h-none ${
+          ref={sidebarRef}
+          tabIndex={-1}
+          role={sidebarOpen ? 'dialog' : undefined}
+          aria-modal={sidebarOpen || undefined}
+          aria-label="Filters"
+          className={`outline-none fixed z-30 bg-white dark:bg-[#1a1d2e] border-t sm:border-t-0 sm:border-l border-slate-200 dark:border-[#2e303a] overflow-y-auto overscroll-y-none shadow-xl inset-x-0 bottom-0 sm:inset-y-0 sm:inset-x-auto sm:top-0 sm:right-0 sm:bottom-0 sm:w-80 sm:h-screen rounded-t-2xl sm:rounded-none max-h-[70vh] sm:max-h-none ${
             docked ? 'lg:visible lg:sticky lg:top-16 lg:right-auto lg:bottom-auto lg:z-10 lg:w-72 lg:shrink-0 lg:self-start lg:h-[calc(100vh-4rem)] lg:translate-x-0! lg:transition-none! lg:border-l-0 lg:border-r lg:shadow-none' : ''
           } ${sidebarOpen ? '' : 'invisible'} ${
             sidebarClosing
@@ -661,37 +679,17 @@ export default function Layout() {
               onPointerUp={handleDragEnd}
               onLostPointerCapture={handleDragEnd}
             >
-              <div
-                className="w-10 h-1.5 rounded-full bg-slate-300 dark:bg-[#3a3d4a] transition-colors duration-150"
-                style={{
-                  backgroundColor: dragOffset > 20
-                    ? `rgba(59, 130, 246, ${Math.min(dragOffset / dismissThreshold, 1)})`
-                    : undefined,
-                }}
-              />
+              <div className="w-10 h-1.5 rounded-full bg-slate-300 dark:bg-[#3a3d4a]" />
             </div>
-            {dragOffset > 20 && (
-              <div
-                className="text-center text-xs text-slate-600 dark:text-[#94a3b8] -mt-2 mb-2 sm:hidden transition-opacity"
-                style={{ opacity: Math.min((dragOffset - 20) / 40, 1) }}
-              >
-                Swipe down to close
-              </div>
-            )}
-
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h2 className="text-lg font-bold leading-tight text-slate-900 dark:text-white">Filters</h2>
-                <div className="mt-1 text-xs text-slate-600 dark:text-[#94a3b8]">
-                  {activeFilterCount === 0 ? 'Browse all cards' : `${activeFilterCount} active ${activeFilterCount === 1 ? 'filter' : 'filters'}`}
-                </div>
-              </div>
+            <div className="flex min-h-11 sm:min-h-9 items-center justify-between gap-3">
+              <h2 className="text-lg font-bold leading-tight text-slate-900 dark:text-white">Filters</h2>
               <div className="flex items-center gap-1">
                 {activeFilterCount > 0 && (
                   <button type="button" onClick={resetFilters} className={textButton}>Clear all</button>
                 )}
                 <button
-                  onClick={() => { setSidebarClosing(true); setTimeout(() => { setSidebarOpen(false); setSidebarClosing(false) }, duration) }}
+                  type="button"
+                  onClick={closeSidebar}
                   aria-label="Close filters"
                   className={`${iconButton} ${docked ? 'lg:hidden' : ''}`}
                 >

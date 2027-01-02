@@ -14,9 +14,7 @@ interface ImageCacheModalProps {
 }
 
 export default function ImageCacheModal({ isOpen, onClose }: ImageCacheModalProps) {
-  const storeSets = useAppStore((state) => state.sets)
-
-  const [sets] = useState<string[]>(() => storeSets)
+  const sets = useAppStore((state) => state.sets)
   const [selectedSets, setSelectedSets] = useState<string[]>([])
   const [cacheInfo, setCacheInfo] = useState<number | null>(null)
   const [progress, setProgress] = useState<{ total: number; done: number; failed: number } | null>(null)
@@ -114,6 +112,7 @@ export default function ImageCacheModal({ isOpen, onClose }: ImageCacheModalProp
   const handleClearCache = useCallback(async () => {
     if (caching) return
     if (!('caches' in window)) return
+    if (!window.confirm('Delete all saved card images? You would have to download them again.')) return
 
     const allNames = await caches.keys()
     for (const name of allNames) {

@@ -19,14 +19,12 @@ export default function AboutModal({ isOpen, onClose }: { isOpen: boolean; onClo
             The card database (about 2.5MB) downloads to your device on your first visit. After that, you can search
             and filter cards offline. You can also add it to your home screen like an app.
           </StorySection>
-          <StorySection title="Speed">
-            Searches run on your device instead of a server, so results show up quickly.
-          </StorySection>
-
-          <section>
-            <h3 className={`${sectionTitle} mb-1`}>Diagnostics</h3>
+          <details className="group">
+            <summary className={`flex items-center justify-between min-h-11 sm:min-h-9 cursor-pointer list-none [&::-webkit-details-marker]:hidden ${sectionTitle}`}>
+              Diagnostics<Icon name="down" className={`transition-transform group-open:rotate-180 ${muted}`} />
+            </summary>
             <DebugInfo />
-          </section>
+          </details>
 
           <button type="button" onClick={() => setCacheModalOpen(true)} className={`${button} w-full`}>
             <Icon name="save" />Save card images for offline use

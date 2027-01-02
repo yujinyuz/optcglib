@@ -159,7 +159,9 @@ function Prices() {
   )
   const [more, setMore] = useState({ list: '', count: PAGE }) // `list`: the results it was pressed on; others start over
 
-  if (!data || !start) return <EmptyState>Prices couldn’t be loaded. Check your connection, then reload the page.</EmptyState>
+  if (!data || !start) return (
+    <EmptyState action={<button type="button" className={button} onClick={() => window.location.reload()}>Reload</button>}>Prices couldn’t be loaded. Check your connection.</EmptyState>
+  )
 
   const dates = [...byDate.keys()]
   const date = [...dates, 'start'].find((d) => d === params.get('date')) ?? dates[0]

@@ -5,6 +5,7 @@ import { baseOf } from '../lib/deck'
 import { useCardData } from '../lib/useCardData'
 import { useBackClose } from '../lib/backClose'
 import { useDialogFocus } from '../lib/dialogFocus'
+import { button } from '../lib/ui'
 import CardDetailContent from './CardDetailContent'
 import DeckStepper from './DeckStepper'
 import { EmptyState, Icon, Loading } from './ui'
@@ -173,7 +174,7 @@ export default function CardModal({ cardId, artLanguage, onClose }: CardModalPro
     inner = <div className="bg-white dark:bg-[#1a1d2e] rounded-2xl px-6"><Loading label="Loading card…" /></div>
   } else if (!card) {
     inner = (
-      <div className="bg-white dark:bg-[#1a1d2e] rounded-2xl px-6"><EmptyState>Card not found.</EmptyState></div>
+      <div className="bg-white dark:bg-[#1a1d2e] rounded-2xl px-6"><EmptyState action={<button type="button" className={button} onClick={handleClose}>Close</button>}>Card not found.</EmptyState></div>
     )
   } else {
     inner = (
@@ -235,7 +236,6 @@ export default function CardModal({ cardId, artLanguage, onClose }: CardModalPro
               cardPacks={cardPacks}
               showImages={showImages}
               search={search}
-              preferredLanguage={preferredLanguage}
             />
           </div>
         </div>

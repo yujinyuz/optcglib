@@ -247,16 +247,15 @@ export default function DeckPage() {
     replaceDeck(() => parsed.entries, parsed.invalid.length ? `Imported, skipped: ${parsed.invalid.join(', ')}` : `Imported ${parsed.entries.length} cards`)
   }
 
-  const copyLink = async () => {
-    await navigator.clipboard.writeText(window.location.href)
-    flash('Share link copied')
-  }
+  const copy = (content: string, done: string) =>
+    navigator.clipboard.writeText(content).then(() => flash(done), () => flash('Couldn’t copy. Allow clipboard access, then try again.'))
+
+  const copyLink = () => copy(window.location.href, 'Share link copied')
 
   // OPTCGSim reads "4xOP16-002" lines and only knows base ids; leader first, as its own deck files have it
-  const exportToSim = async () => {
+  const exportToSim = () => {
     const isLeader = (e: DeckEntry) => Number(cards[e.id]?.category === 'Leader')
-    await navigator.clipboard.writeText(exportDeckList([...entries].sort((a, b) => isLeader(b) - isLeader(a))))
-    flash('Copied for the sim, base arts only')
+    copy(exportDeckList([...entries].sort((a, b) => isLeader(b) - isLeader(a))), 'Copied for the sim, base arts only')
   }
 
   const pickView = (v: View) => {
