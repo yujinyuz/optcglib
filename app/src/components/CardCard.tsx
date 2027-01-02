@@ -1,6 +1,6 @@
 import { memo, useState } from 'react'
 import type { Card } from '../types'
-import { COLOR_HEX, RARITY_SHORT, RARITY_FULL, CATEGORY_COLORS } from '../types'
+import { COLOR_HEX, RARITY_SHORT, RARITY_FULL, CATEGORY_TEXT } from '../types'
 import { decodeHtmlEntities, escapeHtml, renderCardText, highlightSearchText, getAttributeIcon, getAttributeColor, getTextColorForBg, costCircleBg, getExternalImageUrl } from '../utils'
 import { useAppStore } from '../store'
 import ImageLoader from './ImageLoader'
@@ -27,7 +27,6 @@ const CardCard = memo(function CardCard({ card, displayName, onOpen, gridTile = 
     && !(gridTile && card.img_url === failedUrl)
   const artTile = gridTile && !showCardText && showImages && !!card.img_url
   const primaryColor = card.colors[0] ? COLOR_HEX[card.colors[0]] : '#64748b'
-  const categoryColor = CATEGORY_COLORS[card.category]
 
   const hasEffect = !!(card.effect || card.trigger_text)
 
@@ -126,6 +125,7 @@ const CardCard = memo(function CardCard({ card, displayName, onOpen, gridTile = 
       {showImages && card.img_url ? (
         <div className="shrink-0 bg-slate-50 dark:bg-[#13151f] relative">
           <ImageLoader
+            key={card.img_url} // switching art shows the placeholder until the new one is in
             src={getExternalImageUrl(card.img_url)}
             alt={card.name}
             className="w-full aspect-[5/7] object-cover"
@@ -164,11 +164,7 @@ const CardCard = memo(function CardCard({ card, displayName, onOpen, gridTile = 
       {!artTile && <div className={`flex-1 py-2 flex flex-col min-h-0 ${(!showImages && card.counter !== null) ? 'pl-5 pr-2.5' : 'px-2.5'}`}>
         {/* Category */}
         <div
-          className="text-[10px] font-medium tracking-[0.3em] uppercase text-center"
-          style={isLeader
-            ? { color: '#f59e0b' }
-            : (categoryColor ? { color: categoryColor } : undefined)
-          }
+          className={`text-[10px] font-medium tracking-[0.3em] uppercase text-center ${CATEGORY_TEXT[card.category] ?? ''}`}
         >
           {isLeader && (
             <svg className="w-3 h-3 inline-block mr-0.5 -mt-0.5" fill="currentColor" viewBox="0 0 24 24">
@@ -190,13 +186,7 @@ const CardCard = memo(function CardCard({ card, displayName, onOpen, gridTile = 
 
         {/* Attributes — text labels below types (no-image mode) */}
         {!showImages && card.attributes.length > 0 && (
-          <div className="mt-0.5 text-[10px] text-center truncate">
-            {card.attributes.map((attr, i) => (
-              <span key={attr} style={{ color: getAttributeColor(attr) }}>
-                {attr}{i < card.attributes.length - 1 && <span className="text-slate-600 dark:text-[#94a3b8]"> / </span>}
-              </span>
-            ))}
-          </div>
+          <div className="mt-0.5 text-[10px] text-center truncate text-slate-600 dark:text-[#94a3b8]">{card.attributes.join(' / ')}</div>
         )}
 
         {/* Effect */}
@@ -220,7 +210,7 @@ const CardCard = memo(function CardCard({ card, displayName, onOpen, gridTile = 
         <span className="font-mono">{card.base_id}</span>
         <div className="flex items-center gap-1">
           {isLeader ? (
-            <span className="px-1 rounded font-bold bg-amber-500 text-white text-[10px]" title="Leader">
+            <span className="px-1 rounded font-bold bg-amber-500 text-slate-900 text-[10px]" title="Leader">
               L
             </span>
           ) : (

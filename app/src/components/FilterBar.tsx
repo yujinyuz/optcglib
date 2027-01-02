@@ -43,7 +43,7 @@ function FilterSection({
         </span>
         <Icon name="down" className={`transition-transform ${muted} ${expanded ? 'rotate-180' : ''}`} />
       </button>
-      {expanded ? <div className="pb-3">{children}</div> : null}
+      {expanded ? <div className="pb-3 animate-[modalOverlayIn_150ms_var(--ease-out-quart)]">{children}</div> : null}
     </section>
   )
 }
@@ -279,7 +279,7 @@ export default function FilterBar({ docked }: { docked: boolean }) {
       </FilterSection>
 
       {sets.length > 0 && (
-        <FilterSection label="Sets" count={filters.sets.length || sets.length} defaultExpanded={filters.sets.length > 0}>
+        <FilterSection label="Sets" count={filters.sets.length} defaultExpanded={filters.sets.length > 0}>
           <div className="flex flex-wrap gap-1.5">
             {sets.map((set) => (
               <TogglePill

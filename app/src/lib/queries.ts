@@ -101,14 +101,15 @@ const JP_TRANSLATION_JOIN = "card_translations t ON c.base_id = t.card_id AND t.
 
 const NOT_LEADER = "c.category != 'Leader'"; // a leader's cost column holds its life
 
+// Cards with no effect text have '-' in the data
 function buildCardColumns(preferredLanguage?: 'english' | 'japanese'): string {
   if (preferredLanguage === 'japanese') {
     return `c.id, c.base_id, COALESCE(t.name, c.name), c.rarity, c.category, c.cost, c.power, c.counter,
-            COALESCE(t.effect, c.effect), COALESCE(t.trigger_text, c.trigger_text), c.block_number,
+            NULLIF(COALESCE(t.effect, c.effect), '-'), COALESCE(t.trigger_text, c.trigger_text), c.block_number,
             c.colors_json, c.attributes_json, COALESCE(t.types_json, c.types_json)`;
   }
   return `c.id, c.base_id, c.name, c.rarity, c.category, c.cost, c.power, c.counter,
-          c.effect, c.trigger_text, c.block_number,
+          NULLIF(c.effect, '-'), c.trigger_text, c.block_number,
           c.colors_json, c.attributes_json, c.types_json`;
 }
 

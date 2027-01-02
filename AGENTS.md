@@ -72,7 +72,7 @@ Offline-first One Piece TCG card database browser. Vite + React 19 + TypeScript 
 
 ### Web Worker (`src/workers/db.worker.ts`) and queries (`src/lib/queries.ts`)
 
-**All SQLite operations run in a Web Worker.** `db.ts` is a thin async wrapper that sends messages via `postMessage`. Never import `sql.js` directly into a React component — always go through `db.ts`.
+**All SQLite operations run in a Web Worker.** The page renders before the database is ready; requests sent early wait for it. `db.ts` is a thin async wrapper that sends messages via `postMessage`. Never import `sql.js` directly into a React component — always go through `db.ts`.
 
 The SQL lives in `lib/queries.ts` (imported by the worker, and by tests) and uses a **QueryBuilder** class. New queries should use the builder pattern:
 

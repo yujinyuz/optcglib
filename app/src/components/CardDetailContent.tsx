@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useAppStore } from '../store'
 import { createPortal } from 'react-dom'
 import type { Card } from '../types'
-import { COLOR_HEX, RARITY_SHORT, RARITY_FULL, CATEGORY_COLORS } from '../types'
+import { COLOR_HEX, RARITY_SHORT, RARITY_FULL, CATEGORY_TEXT } from '../types'
 import { decodeHtmlEntities, escapeHtml, renderCardText, highlightSearchText, linkCardNames, getAttributeIcon, getAttributeColor, getTextColorForBg, costCircleBg, getExternalImageUrl, groupImagesByLanguage } from '../utils'
 import { muted, sectionTitle } from '../lib/ui'
 import ImageLoader from './ImageLoader'
@@ -146,7 +146,6 @@ export default function CardDetailContent({
 
   const primaryColor = card.colors[0] ? COLOR_HEX[card.colors[0]] : '#64748b'
   const costBg = costCircleBg(card)
-  const categoryColor = CATEGORY_COLORS[card.category]
 
   const variantSuffix = card.id !== card.base_id
     ? (card.id.match(/_p\d+$/) ? ' (Parallel)'
@@ -214,13 +213,6 @@ export default function CardDetailContent({
         {showImages && mainUrl ? (
           <div ref={mainImageRef} className="flex items-center justify-center py-2">
             <div className="relative w-full max-w-xs aspect-[5/7] rounded-lg overflow-hidden bg-slate-100 dark:bg-[#1a1d2e] shadow-md">
-              <div className="absolute inset-0 flex items-center justify-center">
-                <img
-                  src="/loading-logo.webp"
-                  alt=""
-                  className="w-20 opacity-30 animate-pulse dark:invert"
-                />
-              </div>
               <ImageLoader
                 key={mainUrl}
                 src={getExternalImageUrl(mainUrl)}
@@ -267,8 +259,7 @@ export default function CardDetailContent({
         {/* Category -> Name -> Type */}
         <div className={`${px} pb-3`}>
           <div
-            className="text-[10px] font-medium tracking-[0.3em] uppercase text-center"
-            style={card.rarity === 'Leader' ? { color: '#f59e0b' } : (categoryColor ? { color: categoryColor } : undefined)}
+            className={`text-xs font-medium tracking-[0.3em] uppercase text-center ${CATEGORY_TEXT[card.category] ?? ''}`}
           >
             {card.rarity === 'Leader' && (
               <svg className="w-3 h-3 inline-block mr-0.5 -mt-0.5" fill="currentColor" viewBox="0 0 24 24">
@@ -291,13 +282,7 @@ export default function CardDetailContent({
 
           {/* Attributes — text labels below types (no-image mode) */}
           {(!showImages || !mainUrl) && card.attributes.length > 0 && (
-            <div className="mt-0.5 text-sm text-center truncate">
-              {card.attributes.map((attr, i) => (
-                <span key={attr} style={{ color: getAttributeColor(attr) }}>
-                  {attr}{i < card.attributes.length - 1 && <span className="text-slate-600 dark:text-[#94a3b8]"> / </span>}
-                </span>
-              ))}
-            </div>
+            <div className="mt-0.5 text-sm text-center truncate text-slate-600 dark:text-[#94a3b8]">{card.attributes.join(' / ')}</div>
           )}
 
         </div>
@@ -308,7 +293,7 @@ export default function CardDetailContent({
             <span className="font-mono">{card.base_id}</span>
             <div className="flex items-center gap-2">
               {card.rarity === 'Leader' ? (
-                <span className="px-1.5 py-0.5 rounded text-xs font-bold bg-amber-500 text-white" title="Leader">
+                <span className="px-1.5 py-0.5 rounded text-xs font-bold bg-amber-500 text-slate-900" title="Leader">
                   L
                 </span>
               ) : (
@@ -362,7 +347,7 @@ export default function CardDetailContent({
       {/* Full-screen zoom of the main image. Portal: inside the modal, its transform would trap a fixed overlay */}
       {zoomed && createPortal(
         <div
-          className="fixed inset-0 z-[60] bg-black/90 flex items-center justify-center cursor-zoom-out"
+          className="fixed inset-0 z-[60] bg-black/90 flex items-center justify-center cursor-zoom-out animate-[modalOverlayIn_150ms_var(--ease-out-quart)]"
           onClick={(e) => { e.stopPropagation(); setZoomed(null) }}
           onTouchStart={(e) => e.stopPropagation()} // React bubbles it to the card view, where a swipe means next card
         >

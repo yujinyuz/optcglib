@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useBackClose } from '../lib/backClose'
+import { useDialogFocus } from '../lib/dialogFocus'
 import { prefersReducedMotion } from '../lib/spring'
 import { iconButton, muted, popover } from '../lib/ui'
 
@@ -174,6 +175,7 @@ export function Modal({ isOpen, onClose, title, children }: { isOpen: boolean; o
     setTimeout(() => { setClosing(false); onClose() }, prefersReducedMotion() ? 0 : 180) // just before the 200ms exit ends
   }, [onClose])
   useBackClose(isOpen, close)
+  useDialogFocus(ref, isOpen)
 
   useEffect(() => {
     if (!isOpen) return
@@ -200,10 +202,11 @@ export function Modal({ isOpen, onClose, title, children }: { isOpen: boolean; o
     <div
       ref={ref}
       role="dialog"
+      tabIndex={-1}
       aria-modal="true"
       aria-labelledby={titleId}
       onClick={close}
-      className={`fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 sm:p-4 ${closing ? 'animate-[modalOverlayOut_200ms_var(--ease-out-quart)_forwards]' : 'animate-[modalOverlayIn_150ms_var(--ease-out-quart)]'}`}
+      className={`fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 sm:p-4 outline-none ${closing ? 'animate-[modalOverlayOut_200ms_var(--ease-out-quart)_forwards]' : 'animate-[modalOverlayIn_150ms_var(--ease-out-quart)]'}`}
     >
       <div
         onClick={(e) => e.stopPropagation()}

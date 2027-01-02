@@ -259,7 +259,7 @@ function TopSearchBar() {
           id="recent-searches"
           role="listbox"
           aria-label="Recent searches"
-          className={`absolute left-0 right-0 top-full z-50 mt-1 py-1 max-h-[50vh] overflow-y-auto ${popover}`}
+          className={`absolute left-0 right-0 top-full z-50 mt-1 py-1 max-h-[50vh] overflow-y-auto animate-[modalOverlayIn_100ms_var(--ease-out-quart)] ${popover}`}
         >
           {suggestions.map((term, i) => (
             <li key={term} role="presentation">
@@ -574,7 +574,7 @@ export default function Layout() {
         <div
           className={`fixed inset-0 z-30 bg-black/40 ${docked ? 'lg:hidden' : ''}`}
           onClick={() => { setSidebarClosing(true); setTimeout(() => { setSidebarOpen(false); setSidebarClosing(false) }, duration) }}
-          style={{ animation: `${sidebarClosing ? 'sidebarOverlayOut' : 'sidebarOverlayIn'} ${duration}ms var(--ease-out-quart) forwards` }}
+          style={{ animation: `${sidebarClosing ? 'modalOverlayOut' : 'modalOverlayIn'} ${duration}ms var(--ease-out-quart) forwards` }}
         />
       )}
 

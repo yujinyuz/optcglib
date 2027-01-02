@@ -12,6 +12,7 @@ import { COLOR_HEX, type Card } from '../types'
 import { getExternalImageUrl } from '../utils'
 import CardCard from './CardCard'
 import CurrencyPicker from './CurrencyPicker'
+import SkeletonCard from './SkeletonCard'
 import { EmptyState, Icon, Menu, SearchField, Segmented, Stepper, Toast } from './ui'
 
 const VIEW_KEY = 'optcg-deck-view'
@@ -73,6 +74,7 @@ export default function DeckPage() {
     .filter((e) => Math.min(cards[e.id]!.cost ?? 0, 10) === cost).reduce((sum, e) => sum + e.count, 0))
   const grouped = view === 'grouped'
   const listed = grouped ? groups.flatMap((g) => g.entries) : entries.filter((e) => cards[e.id])
+  const loadingDeck = entries.length > 0 && entries.every((e) => !(e.id in cards))
   const missing = entries.filter((e) => cards[e.id] === null).map((e) => e.id)
 
   // Keep the URL shareable and autosave the open deck on this device
@@ -441,6 +443,7 @@ export default function DeckPage() {
               onFocus={() => setResultsOpen(true)}
               placeholder="Add cards by name, effect or number"
               aria-label="Search cards to add"
+              busy={!!query.trim() && results?.query !== query}
               onClear={query ? () => setQuery('') : undefined}
             />
             {resultsOpen && query.trim() && results && (results.cards.length > 0 || results.query === query) && (
@@ -489,7 +492,7 @@ export default function DeckPage() {
         <div className="min-w-40 flex-1 sm:max-w-md space-y-2 text-sm text-slate-600 dark:text-[#94a3b8]">
           {grouped && leaders && <div className="card-name text-lg leading-tight text-slate-900 dark:text-white">{leaders.entries.map((e) => cards[e.id]!.name).join(', ')}</div>}
           <div>
-            <span className="text-base font-bold tabular-nums text-slate-900 dark:text-white">{mainCount}/50</span> cards
+            <span className="text-base font-bold tabular-nums text-slate-900 dark:text-white">{loadingDeck ? '–' : mainCount}/50</span> cards
           </div>
           {showPrices && prices && entries.length > 0 && (
             <div title="Yuyu-Tei price of the printing selected on each card (best guess unless you pick one)">
@@ -545,6 +548,8 @@ export default function DeckPage() {
           Search above to add cards, or copy a list like <code>4xOP16-002</code> and import it.
         </EmptyState>
       )}
+
+      {loadingDeck && <div className={compactGrid} role="status" aria-label="Loading deck">{entries.map((e) => <SkeletonCard key={e.id} />)}</div>}
 
       {grouped ? mainGroups.map((g) => (
         <section key={g.category} className="space-y-2">

@@ -1,4 +1,4 @@
-import { useRef, useCallback, useState, useEffect } from 'react'
+import { memo, useRef, useCallback, useState, useEffect } from 'react'
 import { useAppStore } from '../store'
 import CardCard from './CardCard'
 import SkeletonCard from './SkeletonCard'
@@ -33,7 +33,7 @@ function InfiniteScrollSentinel({ onIntersect, enabled }: { onIntersect: () => v
 }
 
 /** Individual card tile wrapper — fades in when the card joins the results */
-function CardTile({ card }: { card: Card }) {
+const CardTile = memo(function CardTile({ card }: { card: Card }) {
   const [picked, setPicked] = useState<Card | null>(null)
   const [alt, setAlt] = useState<Card | null>(null)
   const preferAltArt = useAppStore((state) => state.preferAltArt)
@@ -75,7 +75,7 @@ function CardTile({ card }: { card: Card }) {
       )}
     </div>
   )
-}
+})
 
 export default function CardGrid() {
   const cards = useAppStore((state) => state.cards)

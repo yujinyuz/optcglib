@@ -8,13 +8,6 @@ import { DEFAULT_FILTERS } from './types';
 type Theme = 'light' | 'dark';
 type PreferredLanguage = 'english' | 'japanese';
 
-function getInitialTheme(): Theme {
-  if (typeof window === 'undefined') return 'dark';
-  const stored = localStorage.getItem('optcg-theme') as Theme | null;
-  if (stored === 'light' || stored === 'dark') return stored;
-  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-}
-
 function getInitialLanguage(): PreferredLanguage {
   if (typeof window === 'undefined') return 'english';
   const stored = localStorage.getItem('optcg-language') as PreferredLanguage | null;
@@ -141,7 +134,6 @@ export interface DeckPageLink {
 }
 
 interface AppState {
-  loading: boolean;
   error: string | null;
   cards: Card[];
   totalCards: number;
@@ -192,7 +184,6 @@ interface AppState {
 }
 
 export const useAppStore = create<AppState>((set, get) => ({
-  loading: true,
   error: null,
   cards: [],
   totalCards: 0,
@@ -205,7 +196,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   hasMore: false,
   selectedCard: null,
   deckPage: null,
-  theme: getInitialTheme(),
+  theme: document.documentElement.classList.contains('dark') ? 'dark' : 'light', // set in index.html
   preferredLanguage: getInitialLanguage(),
   // Card art follows the text language until set on its own
   imageLanguage: (['english', 'japanese'] as const).find((l) => l === localStorage.getItem('optcg-image-language')) ?? getInitialLanguage(),
@@ -218,26 +209,20 @@ export const useAppStore = create<AppState>((set, get) => ({
   showSlowToast: false,
   offlineReady: false,
   showOfflineToast: false,
-  searching: false,
-  searchLoading: false,
+  searching: true, // until init's first search
+  searchLoading: true,
 
   init: async () => {
     try {
-      set({ loading: true, error: null });
       await initDB();
       const [sets, blocks] = await Promise.all([
         querySets(),
         queryBlocks(),
       ]);
-      set({ sets, blocks, loading: false });
-
-      const theme = get().theme;
-      document.documentElement.classList.toggle('dark', theme === 'dark');
-
-      set({ searching: true });
+      set({ sets, blocks });
       await get().search();
     } catch (err) {
-      set({ loading: false, error: String(err) });
+      set({ error: String(err) });
     }
   },
 

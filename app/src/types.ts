@@ -102,6 +102,15 @@ export const CATEGORY_COLORS: Record<string, string> = {
 };
 
 
+/** The same hues as text: dark enough on white, light enough on navy (WCAG AA) */
+export const CATEGORY_TEXT: Record<string, string> = {
+  Leader: 'text-amber-700 dark:text-amber-400',
+  Character: 'text-cyan-700 dark:text-cyan-400',
+  Event: 'text-orange-700 dark:text-orange-400',
+  Stage: 'text-violet-700 dark:text-violet-400',
+  Don: 'text-pink-700 dark:text-pink-400',
+};
+
 /** Card art language order. The worker's SQL and the UI's picks both read this, so offline-cached images match. */
 export const IMAGE_LANGUAGE_ORDER = {
   english: ['english', 'english-asia', 'japanese'],

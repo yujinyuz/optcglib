@@ -215,6 +215,7 @@ function Prices() {
           onChange={(e) => search(e.target.value)}
           placeholder={`${searchHint}, or nami sp`}
           aria-label="Search prices"
+          busy={searching && found?.query !== query}
           onClear={query ? () => { inputRef.current!.value = ''; search('') } : undefined}
         />
       </div>

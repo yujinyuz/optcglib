@@ -10,6 +10,10 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+@theme {
+  --default-transition-timing-function: var(--ease-out-quart);
+}
+
 .card-name {
   font-family: 'Barlow Semi Condensed', system-ui, -apple-system, sans-serif;
   font-weight: 700;
@@ -48,7 +52,7 @@ body {
 /* OPTCG keyword highlighting */
 .kw {
   font-weight: 600;
-  color: #3b82f6;
+  color: #2563eb;
 }
 .dark .kw {
   color: #60a5fa;
@@ -82,10 +86,6 @@ body {
   margin-right: 2px;
   color: #fbbf24;
 }
-.dark .kw-counter,
-.dark .kw-once-per-turn {
-  background: #ef4444;
-}
 /* Blue timing pills */
 .kw-main, .kw-when-attacking,
 .kw-on-play, .kw-on-opponent-attack,
@@ -99,11 +99,6 @@ body {
   vertical-align: middle;
   border-radius: 9999px;
   background: #2563eb;
-}
-.dark .kw-main, .dark .kw-when-attacking,
-.dark .kw-on-play, .dark .kw-on-opponent-attack,
-.dark .kw-activate-main, .dark .kw-end-turn, .dark .kw-opponent-turn, .dark .kw-on-block, .dark .kw-on-ko, .dark .kw-your-turn {
-  background: #3b82f6;
 }
 .kw-don {
   display: inline-block;
@@ -122,7 +117,7 @@ body {
 .kw-rush-char, .kw-rush, .kw-unblockable, .kw-banish, .kw-blocker, .kw-double-attack {
   display: inline-block;
   padding: 0 8px;
-  color: #ffffff;
+  color: #1a1a2e;
   font-size: 0.8em;
   line-height: 1;
   vertical-align: middle;
@@ -163,31 +158,21 @@ body {
   to { opacity: 0; }
 }
 
-@keyframes sidebarOverlayIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-@keyframes sidebarOverlayOut {
-  from { opacity: 1; }
-  to { opacity: 0; }
-}
-
 /* Easing tokens */
 :root {
   --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-*:focus-visible {
-  outline: 2px solid #3b82f6;
-  outline-offset: 2px;
-}
-.dark *:focus-visible {
-  outline-color: #60a5fa;
-}
-input[type="text"]:focus-visible {
-  outline: none;
+/* In a layer, so outline utilities on a control win over it */
+@layer base {
+  *:focus-visible {
+    outline: 2px solid #3b82f6;
+    outline-offset: 2px;
+  }
+  .dark *:focus-visible {
+    outline-color: #60a5fa;
+  }
 }
 
 /* Shimmer loading effect */
@@ -232,12 +217,6 @@ input[type="text"]:focus-visible {
 }
 .dark .skeleton-shimmer {
   background-image: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.08) 50%, transparent 100%);
-}
-
-.skeleton-shimmer-dark {
-  background-image: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.04) 50%, transparent 100%);
-  background-size: 200% 100%;
-  animation: shimmer 1.5s ease-in-out infinite;
 }
 
 /* Filter chip entrance / exit */

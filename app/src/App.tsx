@@ -21,13 +21,6 @@ console.log(
   'color: #64748b; font-size: 11px;',
 )
 
-const loadingMessages = [
-  'Loading database...',
-  'Preparing card catalog...',
-  'Indexing sets and rarities...',
-  'Almost ready...',
-]
-
 function OfflineIndicator({ updateAvailable }: { updateAvailable: boolean }) {
   const showOfflineToast = useAppStore((state) => state.showOfflineToast)
   const dismissOfflineToast = useAppStore((state) => state.dismissOfflineToast)
@@ -71,13 +64,11 @@ function SlowConnectionIndicator() {
 
 function App() {
   const init = useAppStore((state) => state.init)
-  const loading = useAppStore((state) => state.loading)
   const error = useAppStore((state) => state.error)
   const selectedCard = useAppStore((state) => state.selectedCard)
   const setSelectedCard = useAppStore((state) => state.setSelectedCard)
   const setSlowConnection = useAppStore((state) => state.setSlowConnection)
   const setOfflineReady = useAppStore((state) => state.setOfflineReady)
-  const [loadingMsgIdx, setLoadingMsgIdx] = useState(0)
 
   const {
     offlineReady: [offlineReady],
@@ -115,28 +106,6 @@ function App() {
     conn.addEventListener('change', checkSlow)
     return () => conn.removeEventListener('change', checkSlow)
   }, [setSlowConnection])
-
-  // Rotate loading messages — cycle through but stop at last one
-  useEffect(() => {
-    if (!loading) return
-    const interval = setInterval(() => {
-      setLoadingMsgIdx((i) => Math.min(i + 1, loadingMessages.length - 1))
-    }, 800)
-    return () => clearInterval(interval)
-  }, [loading])
-
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-slate-50 dark:bg-[#0f1117] flex items-center justify-center">
-        <div className="flex flex-col items-center gap-4">
-          <img src="/loading-logo.webp" alt="" className="w-10 opacity-50 dark:invert animate-spin" />
-          <div className="text-slate-600 dark:text-[#94a3b8] text-sm font-medium transition-opacity duration-300" key={loadingMsgIdx}>
-            {loadingMessages[loadingMsgIdx]}
-          </div>
-        </div>
-      </div>
-    )
-  }
 
   if (error) {
     return (

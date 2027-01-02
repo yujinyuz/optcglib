@@ -10,6 +10,10 @@
     <meta name="theme-color" content="#0f1117" />
     <meta name="description" content="offline first one piece card game library" />
     <title>OPTCG Lib</title>
+    <!-- Before the first paint, or dark mode starts with a white flash. The store reads the theme from this class. -->
+    <script>
+      document.documentElement.classList.toggle('dark', (localStorage.getItem('optcg-theme') ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark')
+    </script>
 
     <!-- Open Graph -->
     <meta property="og:type" content="website" />

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
-import { queryCards } from '../src/lib/queries.ts';
+import { getCardById, queryCards } from '../src/lib/queries.ts';
 import { SEARCH_EXAMPLES } from '../src/lib/search.ts';
 import { ALL_RARITIES } from '../src/types.ts';
 
@@ -14,6 +14,13 @@ const db = new SQL.Database(readFileSync(new URL('../../optcg.db', import.meta.u
 type Row = { id: string; name: string; img_url: string | null };
 const find = (filters: Parameters<typeof queryCards>[1]) =>
   queryCards(db, { hideVariants: true, limit: 500, ...filters }) as { cards: Row[]; total: number };
+
+test('cards without an effect have none, not a dash', () => {
+  const [id] = db.exec("SELECT id FROM cards WHERE effect = '-' AND id = base_id LIMIT 1")[0].values[0] as [string];
+  for (const language of ['english', 'japanese'] as const) {
+    assert.equal((getCardById(db, id, language) as { effect: string | null }).effect, null);
+  }
+});
 
 test('scoped search reads Japanese name and type text in Japanese mode', () => {
   const jp = find({ search: 'ルフィ', searchScope: ['name'], preferredLanguage: 'japanese' });

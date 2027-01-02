@@ -4,6 +4,7 @@ import { prefersReducedMotion } from '../lib/spring'
 import { baseOf } from '../lib/deck'
 import { useCardData } from '../lib/useCardData'
 import { useBackClose } from '../lib/backClose'
+import { useDialogFocus } from '../lib/dialogFocus'
 import CardDetailContent from './CardDetailContent'
 import DeckStepper from './DeckStepper'
 import { EmptyState, Icon, Loading } from './ui'
@@ -18,6 +19,7 @@ interface CardModalProps {
 
 export default function CardModal({ cardId, artLanguage, onClose }: CardModalProps) {
   const [closing, setClosing] = useState(false)
+  const dialogRef = useRef<HTMLDivElement>(null)
   const sheetRef = useRef<HTMLDivElement>(null)
   const drag = useRef<{ x: number; y: number; at: number; offset: number; active: boolean } | null>(null)
   const contentRef = useRef<HTMLDivElement>(null)
@@ -92,6 +94,8 @@ export default function CardModal({ cardId, artLanguage, onClose }: CardModalPro
     setTimeout(onClose, reducedMotion ? 100 : 200)
   }, [onClose, reducedMotion])
   useBackClose(true, handleClose, `/c/${cardId}${imageLanguage === 'japanese' ? '?lang=japanese' : ''}`)
+
+  useDialogFocus(dialogRef)
 
   // Phones: pull the sheet down to close it, from the handle or from the top of the card
   const sheetShown = !!card && !loading
@@ -250,7 +254,9 @@ export default function CardModal({ cardId, artLanguage, onClose }: CardModalPro
 
   return (
     <div
-      className={`fixed inset-0 z-50 flex justify-center bg-black/50 sm:items-center sm:p-4 overflow-hidden ${card ? 'items-end' : 'items-center'}`}
+      className={`fixed inset-0 z-50 flex justify-center bg-black/50 sm:items-center sm:p-4 overflow-hidden outline-none ${card ? 'items-end' : 'items-center'}`}
+      ref={dialogRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-label={card?.name ?? 'Card'}
